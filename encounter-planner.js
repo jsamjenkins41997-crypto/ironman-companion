@@ -1,5 +1,5 @@
-import { bossDirectory, extraStyles, guideUrl, styleNames } from './encounters.js';
-import { buildLoadout, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory } from './loadouts.js';
+import { bossDirectory, extraStyles, guideUrl, learningDifficulty, styleNames } from './encounters.js';
+import { buildLoadout, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponSuggestions } from './loadouts.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -82,7 +82,7 @@ function renderToaAdvice(parent,state,entry,planner){
     load(recommend());
     refresh();
   });
-  element(details,'small','Tracked clears · ToA: '+normalKc.toLocaleString()+' · Expert: '+expertKc.toLocaleString()+'. '+(ready?'Your tracked gear covers all three styles.':'Track a usable stab, ranged, and magic weapon before pushing raid level.'));
+  element(details,'small','Tracked clears · ToA: '+normalKc.toLocaleString()+' · Expert: '+expertKc.toLocaleString()+'. '+(ready?'Your tracked gear covers all three styles.':'Lower gear can work. Missing or untracked style switches may mean longer kills and more supplies.'));
   const selector=labelledSelect(details,'Invocation preset',[['custom','Custom'],...toaPresets.map(preset=>[
     preset.id,raidLevel(preset.ids)+' · '+preset.name
   ])],settings.preset,value=>{
@@ -90,6 +90,7 @@ function renderToaAdvice(parent,state,entry,planner){
     refresh();
   });
   const headline=element(details,'h3','');
+  const difficulty=element(details,'p','');
   const note=element(details,'p','');
   const summary=element(details,'p','');
   summary.setAttribute('role','status');
@@ -121,6 +122,8 @@ function renderToaAdvice(parent,state,entry,planner){
     const level=raidLevel(settings.ids);
     const suggested=getPreset(recommend());
     headline.textContent='Raid level '+level+' · '+raidTier(level);
+    const learning=learningDifficulty(entry,level);
+    difficulty.textContent='For new players: '+learning.label+'. '+learning.note;
     selector.value=settings.preset;
     for(const [id,toggle] of toggles)toggle.checked=settings.ids.includes(id);
     note.textContent=(getPreset(settings.preset)?.note??'Custom invocation set.')+' Recommended starting point: '+raidLevel(suggested.ids)+' · '+suggested.name+'.';
@@ -335,6 +338,11 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
     element(section,'h2',entry.name);
     const kc=state.kc?.[entry.id];
     if(Number.isFinite(kc)&&kc>=0)element(section,'small',kc.toLocaleString()+' tracked completions');
+    if(!entry.id.startsWith('tombs_of_amascut')){
+      const learning=learningDifficulty(entry);
+      element(section,'strong','For new players: '+learning.label);
+      element(section,'p',learning.note);
+    }
     if(entry.tip)element(section,'p',entry.tip);
     link(section,'Encounter strategy',guideUrl(entry));
     if(entry.style==='inside'){
@@ -366,7 +374,9 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
     }else{
       const styleChooser=input(section,'Primary combat style','select');
       for(const style of anyStyles.concat(['stab','slash','heavy']))option(styleChooser,style,styleNames[style]);
-      const preferred=entry.style==='any'?anyStyles.find(style=>buildLoadout(state,entry.id,style)[0].item)??'crush':entry.style;
+      const styles=entry.id==='scurrius'?['crush','ranged','magic','slash']:anyStyles;
+      const ratbane=entry.id==='scurrius'?styles.find(style=>/^Bone /.test(buildLoadout(state,entry.id,style)[0].item?.name??'')):null;
+      const preferred=entry.style==='any'?(ratbane??styles.find(style=>buildLoadout(state,entry.id,style)[0].item)??'crush'):entry.style;
       styleChooser.value=planner.styles[entry.id]??preferred;
       styleChooser.onchange=()=>{planner.styles[entry.id]=styleChooser.value;drawLoadouts();};
     }
@@ -462,6 +472,15 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
             output.querySelector('[data-gear-style]')?.focus();
           };
         }
+        const chosenWeapon=allLoadouts[activeStyle][0].item;
+        const suggestions=weaponSuggestions(state,entry.id,activeStyle,chosenWeapon);
+        if(chosenWeapon)element(output,'p','Recommended from your gear: '+chosenWeapon.name+(chosenWeapon.confirmed?'':' · Check bank'));
+        else element(output,'p','No matching item is tracked for this style. Use a suitable item you have or try another style.');
+        if(suggestions.reference&&suggestions.reference!==chosenWeapon?.name){
+          element(output,'p','Upgrade to compare: '+suggestions.reference+'.');
+        }
+        if(suggestions.alternatives.length)element(output,'p','Other owned options: '+suggestions.alternatives.join(', ')+'.');
+        if(suggestions.budget)element(output,'p','Lower-level option: '+suggestions.budget.name+' ('+suggestions.budget.level+' '+suggestions.budget.skill+').');
         equipmentPanel(output,activeStyle,allLoadouts[activeStyle]);
         if(keris){
           const panel=element(output,'div','');

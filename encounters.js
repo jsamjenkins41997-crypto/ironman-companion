@@ -87,3 +87,36 @@ export function guideUrl(entry){
  return page?'https://oldschool.runescape.wiki/w/'+page:'https://oldschool.runescape.wiki/w/Special:Search?search='+encodeURIComponent(entry.name+' strategy');
 }
 export const objectiveBoss={Colosseum:'sol_heredit',Doom:'doom_of_mokhaiotl',ToA:'tombs_of_amascut',CoX:'chambers_of_xeric',Inferno:'tzkal_zuk','Smoke devils':'thermonuclear_smoke_devil',Araxxor:'araxxor',Yama:'yama',Graardor:'general_graardor',Zulrah:'zulrah',Hydra:'alchemical_hydra','K’ril':'kril_tsutsaroth',ToB:'theatre_of_blood',Cerberus:'cerberus',Muspah:'phantom_muspah',Zilyana:'commander_zilyana',Vardorvis:'vardorvis'};
+
+const approachable = new Set(['scurrius','brutus','obor','bryophyta','giant_mole','barrows_chests','hespori','tempoross','wintertodt']);
+const demanding = new Set([
+  'alchemical_hydra','araxxor','callisto','corporeal_beast','doom_of_mokhaiotl','nex',
+  'nightmare','phosanis_nightmare','phantom_muspah','sol_heredit','the_corrupted_gauntlet',
+  'the_leviathan','the_whisperer','tzkal_zuk','vardorvis','venenatis','yama','zulrah'
+]);
+const reasons = {
+  scurrius:'A good place to learn prayer switches and dodging. Rune armour and a rune scimitar are viable before you earn a rat bone weapon.',
+  barrows_chests:'The crypt fights are short. Plan for prayer drain and bring a switch for Ahrim.',
+  obor:'The fight is short, but knockback can punish poor positioning.',
+  the_gauntlet:'You make the equipment inside. Practise the prep route and prayer changes.',
+  the_corrupted_gauntlet:'Tighter prep and harder Hunllef attacks make mistakes more costly.',
+  corporeal_beast:'Damage reduction and heavy hits reward suitable weapons, supplies, and a team plan.',
+  tzkal_zuk:'The long wave run and shield management make mistakes costly.',
+  sol_heredit:'Learn wave stacks, terrain, and Sol’s movement before trying fast clears.',
+  doom_of_mokhaiotl:'Start on early delves to learn movement. Later delves add switch and supply pressure.'
+};
+
+export function learningDifficulty(entry, level) {
+  if(entry.id.startsWith('tombs_of_amascut')){
+    if(level>=300)return {label:'Difficult',note:'Expert mechanics and higher enemy stats punish mistakes. A lower invocation is a useful practice run.'};
+    if(level>=150)return {label:'Moderate',note:'Normal mode adds pressure. Practise the mechanics in Entry if your gear or supplies make learning slow.'};
+    return {label:'Approachable',note:'Entry is a good learning mode with basic switches, food, and an untimed run.'};
+  }
+  if(entry.id==='chambers_of_xeric_challenge_mode')return {label:'Difficult',note:'The fixed route tests every room and adds pressure at Olm.'};
+  if(entry.id==='chambers_of_xeric')return {label:'Difficult solo',note:'A learner team can make a normal scout more manageable. You can bring basic switches and prepare supplies inside.'};
+  if(entry.id.startsWith('theatre_of_blood'))return {label:'Difficult',note:'Start in Entry Mode to practise roles, equipment switches, and the fixed room order.'};
+  if(entry.id==='the_fractured_archive')return {label:'Difficult',note:'Practice with a team. Assign styles and branch encounters before starting.'};
+  if(approachable.has(entry.id))return {label:'Approachable',note:reasons[entry.id]??'Expect a shorter learning curve. Bring affordable supplies and learn the main mechanic.'};
+  if(demanding.has(entry.id))return {label:'Difficult',note:reasons[entry.id]??'Expect several mechanics and longer fights with budget gear. Learn one phase at a time.'};
+  return {label:'Moderate',note:reasons[entry.id]??'Allow time to learn attacks, prayer switches, and positioning. A basic matchup weapon can still be useful.'};
+}

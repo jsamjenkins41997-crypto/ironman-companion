@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bossDirectory } from '../encounters.js';
-import { applyConfirmedAccountGear, buildLoadout, inventoryPlan, kerisPlan, loggedGear, matchupEffects, inventorySlots, tripInventory, parseTempleLog, percentageChange, skillProgress, xpAtLevel } from '../loadouts.js';
+import { bossDirectory, learningDifficulty } from '../encounters.js';
+import { applyConfirmedAccountGear, buildLoadout, inventoryPlan, kerisPlan, loggedGear, matchupEffects, inventorySlots, tripInventory, parseTempleLog, percentageChange, skillProgress, weaponSuggestions, xpAtLevel } from '../loadouts.js';
 
 test('directory includes all current raids, room switches and newly tracked boss ids',()=>{
   const entries=bossDirectory({unknown_boss:12});
@@ -112,4 +112,24 @@ test('Keris can fill an empty stab slot and is not packed again if equipped',()=
   assert.equal(stab[0].item.name,'Keris partisan of the sun');
   const bag=tripInventory(state,{styles:['stab'],loadouts:{stab},primary:'stab',kerisItem,encounter});
   assert.equal(bag.some(item=>item.name===kerisItem.name),false);
+});
+
+test('new-player difficulty follows encounter mechanics and ToA raid level rather than equipment',()=>{
+  assert.equal(learningDifficulty({id:'scurrius'}).label,'Approachable');
+  assert.equal(learningDifficulty({id:'tzkal_zuk'}).label,'Difficult');
+  assert.equal(learningDifficulty({id:'tombs_of_amascut'},50).label,'Approachable');
+  assert.equal(learningDifficulty({id:'tombs_of_amascut'},300).label,'Difficult');
+});
+
+test('weapon advice keeps basic owned gear usable and offers a budget option without claiming ownership',()=>{
+  const basic={...account,levels:{Attack:45},owned:['Rune mace','Adamant mace']};
+  const selected=buildLoadout(basic,'scurrius','crush')[0].item;
+  assert.deepEqual(selected,{name:'Rune mace',confirmed:true});
+  const suggestions=weaponSuggestions(basic,'scurrius','crush',selected);
+  assert.equal(suggestions.reference,'Bone mace');
+  assert.deepEqual(suggestions.alternatives,['Adamant mace']);
+  assert.equal(suggestions.budget.name,'Steel mace');
+  const empty={...basic,owned:[]};
+  assert.equal(buildLoadout(empty,'scurrius','crush')[0].item,null);
+  assert.deepEqual(weaponSuggestions(empty,'scurrius','crush').budget,{name:'Rune mace',level:40,skill:'Attack'});
 });

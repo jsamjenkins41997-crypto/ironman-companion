@@ -85,12 +85,12 @@ export function setInvocation(ids,id,enabled){
 }
 
 export function recommendToa({kc=0,ready=false,comfort='auto'}){
- if(!ready||comfort==='first'||(comfort==='auto'&&!kc))return 'zero';
+ if(comfort==='first'||(comfort==='auto'&&!kc))return 'zero';
  if(comfort==='entry')return '50';
  if(comfort==='normal')return '200';
  if(comfort==='expert')return '300_no_insanity';
  if(comfort==='insanity')return '300_insanity';
- return '150';
+ return ready?'150':'50';
 }
 
 const overloadSources=new Set(['Tekton','Vanguards','Vespula','Vasa Nistirio','Muttadiles']);
@@ -113,7 +113,7 @@ export function coxScout({comfort='learn',team='solo',roomNames=[],challenge=fal
  if(hasCrush){
    lookFor.Tekton='A crush loadout gives you an overload-dropping combat room to look for.';
  }else{
-   skip.Tekton='Scout another room until you have a usable crush weapon.';
+   skip.Tekton='A strong crush weapon helps. With lower gear, plan a longer fight or scout a different room.';
  }
  if(comfort==='repeat'||team==='team'){
    delete skip.Vanguards;

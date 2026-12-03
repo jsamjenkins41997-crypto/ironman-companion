@@ -103,6 +103,41 @@ export function loggedGear(state){
   return [...new Set(log.unlocked.map(name=>catalog.get(gearKey(name))).filter(name=>name&&!owned.has(gearKey(name))))].sort();
 }
 
+
+function weaponCandidates(encounter,style){
+  const encounterChoices=special[encounter]?.[style]??[];
+  return encounter==='corporeal_beast'&&style==='stab'?
+    encounterChoices:[...encounterChoices,...(weapons[style]??[])];
+}
+
+function weaponRequirements(state,style){
+  const levels=state.levels??{};
+  const skill=melee.has(style)?'Attack':spellStyle.has(style)?'Magic':style==='pickaxe'?'Mining':'Ranged';
+  return {skill,level:levels[skill]??1,agility:levels.Agility??1};
+}
+
+function meetsWeaponRequirements([name,required],requirements){
+  return requirements.level>=required&&(!/bowfa|faerdhinen/i.test(name)||requirements.agility>=70);
+}
+
+export function weaponSuggestions(state,encounter,style,selectedItem){
+  const candidates=weaponCandidates(encounter,style);
+  const requirements=weaponRequirements(state,style);
+  const owned=new Set(state.owned.map(gearKey));
+  const reference=candidates[0]?.[0]??null;
+  const seen=new Set([gearKey(selectedItem?.name??'')]);
+  const alternatives=[];
+  for(const candidate of candidates){
+    const [name,required]=candidate,key=gearKey(name);
+    if(seen.has(key)||!meetsWeaponRequirements(candidate,requirements)||!owned.has(key))continue;
+    seen.add(key);
+    alternatives.push(name);
+  }
+  const budget=candidates.find(candidate=>candidate[1]<=60&&meetsWeaponRequirements(candidate,requirements)&&
+    gearKey(candidate[0])!==gearKey(selectedItem?.name??'')&&gearKey(candidate[0])!==gearKey(reference??'')&&!owned.has(gearKey(candidate[0])));
+  return {reference,alternatives:alternatives.slice(0,3),budget:budget?{name:budget[0],level:budget[1],skill:requirements.skill}:null};
+}
+
 export function buildLoadout(state, encounter, style, preview=false, kerisItem=null) {
   const levels=state.levels??{};
   const confirmed=new Set(state.owned.map(gearKey));
@@ -113,11 +148,10 @@ export function buildLoadout(state, encounter, style, preview=false, kerisItem=n
     return null;
   };
   const group=melee.has(style)?'melee':spellStyle.has(style)?'magic':'ranged';
-  const level=melee.has(style)?(levels.Attack??1):spellStyle.has(style)?(levels.Magic??1):style==='pickaxe'?(levels.Mining??1):(levels.Ranged??1);
-  let candidates=[...(special[encounter]?.[style]??[]),...(weapons[style]??[])];
-  if(encounter==='corporeal_beast'&&style==='stab') candidates=special.corporeal_beast.stab;
+  const requirements=weaponRequirements(state,style);
+  const candidates=weaponCandidates(encounter,style);
   const fallback=style==='stab'&&kerisItem?{name:kerisItem.name,confirmed:true}:null;
-  const weapon=candidates.filter(([name,required])=>level>=required&&(!/bowfa|faerdhinen/i.test(name)||(levels.Agility??1)>=70)).map(([name])=>equipment(name)).find(Boolean)??fallback;
+  const weapon=candidates.filter(candidate=>meetsWeaponRequirements(candidate,requirements)).map(([name])=>equipment(name)).find(Boolean)??fallback;
   const slots=[{slot:style==='pickaxe'?'Tool':'Weapon',item:weapon??null}];
   if(style==='pickaxe') return slots;
   const bowfa=/bowfa|faerdhinen/i.test(weapon?.name??'');
