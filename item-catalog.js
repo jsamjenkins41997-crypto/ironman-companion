@@ -2,6 +2,24 @@ const catalogPath = 'weirdgloop/osrs-dps-calc/main/cdn/json/equipment.json';
 export const equipmentSource = 'https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json';
 let request;
 
+const wikiItemNames = new Map([
+  ['corrupted bowfa','Bow of faerdhinen (c)'],
+  ['sharks','Shark'],
+  ['karambwans','Cooked karambwan'],
+  ['super combat(4)','Super combat potion(4)'],
+  ['stamina(4)','Stamina potion(4)']
+]);
+const genericInventory = new Set(['food','ammo or charges','rune pouch or spell runes','pickaxe or room spawn','teleport out']);
+
+export function itemWikiUrl(name) {
+  if (!name || genericInventory.has(name.toLowerCase())) return null;
+  const search = wikiItemNames.get(name.toLowerCase()) ?? name.replace(/[’‘]/g,"'");
+  const url = new URL('https://oldschool.runescape.wiki/w/Special:Search');
+  url.searchParams.set('search',search);
+  url.searchParams.set('go','Go');
+  return url.href;
+}
+
 export function loadItemCatalog() {
   request ??= fetch('https://raw.githubusercontent.com/' + catalogPath, {
     credentials: 'omit', signal: AbortSignal.timeout(10000)

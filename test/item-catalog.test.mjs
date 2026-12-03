@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { equipmentOwned, parseBankExport, searchItems } from '../item-catalog.js';
+import { equipmentOwned, itemWikiUrl, parseBankExport, searchItems } from '../item-catalog.js';
 import { buildLoadout, gearKey } from '../loadouts.js';
 import { cloudInventoryChanges, mergeCloudProgress } from '../progress.js';
 
 const header = 'Item id\tItem name\tItem quantity';
 const firstExport = header + '\r\n10828\tHelm of Neitiznot\t1\r\n4151\tAbyssal whip\t1\r\n385\tShark\t100\r\n385\tShark\t25\r\n13263\tAbyssal bludgeon\t0\r\n';
+
+test('slot links look up the named item or dose on the OSRS Wiki', () => {
+  const query = name => new URL(itemWikiUrl(name)).searchParams.get('search');
+  assert.equal(query('Abyssal whip'),'Abyssal whip');
+  assert.equal(query('Helm of neitiznot'),'Helm of neitiznot');
+  assert.equal(query('Karambwans'),'Cooked karambwan');
+  assert.equal(query('Stamina(4)'),'Stamina potion(4)');
+  assert.equal(query('Iban’s staff (u)'),"Iban's staff (u)");
+  assert.equal(itemWikiUrl('Teleport out'),null);
+  assert.equal(itemWikiUrl(undefined),null);
+  assert.equal(new URL(itemWikiUrl('https://example.com/')).origin,'https://oldschool.runescape.wiki');
+});
 
 test('equipment search ranks exact aliases and item variants', () => {
   const helm = {id:10828,name:'Helm of Neitiznot'};
