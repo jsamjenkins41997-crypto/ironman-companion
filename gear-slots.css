@@ -1,0 +1,85 @@
+/* Original silhouettes and shared equipment/packing panel styling. */
+.slot-panel {
+  max-width: 365px;
+  padding: 8px;
+  background: #211b17;
+  border: 1px solid #806447;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #30251b;
+}
+.slot-title {
+  padding: 6px;
+  border-bottom: 1px solid #594832;
+  color: #f0d09a;
+  font-weight: 700;
+}
+.slot-panel .gear-layout, .slot-panel .bag-grid {
+  display: grid;
+  gap: 4px;
+  margin: 7px 0;
+  padding: 4px;
+  background: #2a221e;
+  border: 1px solid #594832;
+  border-radius: 5px;
+}
+.slot-panel .gear-layout {grid-template-columns: repeat(3,minmax(0,1fr))}
+.slot-panel .bag-grid {grid-template-columns: repeat(4,minmax(0,1fr)); list-style: none}
+.slot-panel .gear-slot, .slot-panel .bag-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid #604c38;
+  border-radius: 4px;
+  background: linear-gradient(145deg,#30251f,#211c18);
+}
+.slot-panel .gear-slot {flex-direction: column; gap: 3px; min-height: 53px}
+.slot-panel .gear-slot.filled, .slot-panel .bag-slot.filled {
+  border-color: #806647;
+  background: linear-gradient(145deg,#503923,#2c241d);
+}
+.slot-panel .gear-slot small {font-size: .65rem; line-height: 1; color: #e0ceb4}
+.slot-panel .bag-slot button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 42px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+}
+.slot-panel button[aria-pressed=true] {outline: 2px solid #f0c778; outline-offset: -2px}
+.slot-readout, .slot-capacity {margin: 7px 5px 2px; color: #f1e3cd; min-height: 1.4em}
+.slot-capacity {font-size: .85rem}
+.over-capacity {color: #f7ac91}
+.item-glyph {
+  display: block;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(140deg,#f7dfaa,#996743 72%,#e6b478);
+  clip-path: polygon(22% 12%,78% 12%,91% 34%,83% 76%,50% 97%,17% 76%,9% 34%);
+}
+.item-glyph[data-tone=empty] {opacity: .35; background: #b7a080}
+.item-glyph[data-tone=supply] {background: linear-gradient(140deg,#9cd3b6,#417963 70%,#b4d9af)}
+.item-glyph[data-tone=exit] {background: linear-gradient(140deg,#dec0ea,#79639e 72%,#d7c0f1)}
+.item-glyph[data-glyph=helm] {clip-path: polygon(18% 16%,30% 7%,70% 7%,88% 19%,95% 78%,69% 91%,69% 62%,32% 62%,32% 91%,8% 79%)}
+.item-glyph[data-glyph=body] {clip-path: polygon(15% 12%,38% 7%,50% 23%,62% 7%,86% 12%,98% 40%,70% 49%,68% 91%,32% 91%,30% 49%,2% 40%)}
+.item-glyph[data-glyph=legs] {clip-path: polygon(21% 7%,79% 7%,84% 92%,58% 92%,50% 55%,42% 92%,16% 92%)}
+.item-glyph[data-glyph=blade], .item-glyph[data-glyph=defender] {clip-path: polygon(94% 5%,84% 32%,48% 70%,60% 84%,51% 92%,38% 77%,22% 94%,7% 78%,25% 60%,11% 47%,19% 39%,34% 53%,65% 17%)}
+.item-glyph[data-glyph=defender] {background: linear-gradient(140deg,#d8e2e6,#637c97 67%,#e0ebed)}
+.item-glyph[data-glyph=staff], .item-glyph[data-glyph=pick] {clip-path: polygon(65% 4%,84% 8%,98% 24%,91% 41%,70% 45%,61% 38%,21% 96%,8% 82%,49% 31%,48% 16%)}
+.item-glyph[data-glyph=bow] {clip-path: polygon(30% 3%,56% 12%,76% 33%,88% 57%,85% 79%,68% 94%,42% 100%,34% 92%,71% 72%,77% 55%,65% 30%)}
+.item-glyph[data-glyph=cape] {clip-path: polygon(28% 5%,72% 5%,78% 25%,88% 92%,50% 80%,12% 92%,22% 25%)}
+.item-glyph[data-glyph=amulet], .item-glyph[data-glyph=ring] {clip-path:none; background:transparent; border:4px solid #be9e68; border-radius:50%; width:20px;height:20px}
+.item-glyph[data-glyph=amulet] {border-bottom-width:7px}
+.item-glyph[data-glyph=gloves] {clip-path: polygon(15% 38%,23% 9%,35% 9%,41% 32%,47% 6%,61% 6%,67% 37%,75% 17%,86% 23%,88% 57%,76% 91%,31% 91%,7% 63%)}
+.item-glyph[data-glyph=boots] {clip-path: polygon(10% 15%,41% 15%,44% 54%,56% 67%,56% 90%,6% 90%,6% 72%,13% 59%,60% 15%,89% 15%,86% 55%,98% 68%,98% 87%,61% 87%,61% 54%)}
+.item-glyph[data-glyph=potion] {clip-path: polygon(32% 7%,68% 7%,68% 28%,59% 28%,59% 39%,81% 58%,87% 78%,72% 92%,28% 92%,13% 78%,18% 58%,41% 39%,41% 28%,32% 28%)}
+.item-glyph[data-glyph=fish] {clip-path: polygon(6% 46%,24% 28%,47% 24%,69% 34%,96% 12%,86% 48%,94% 82%,68% 63%,46% 77%,25% 68%)}
+.item-glyph[data-glyph=ammo] {clip-path: polygon(93% 7%,83% 40%,74% 29%,28% 75%,27% 89%,7% 94%,10% 74%,61% 20%,46% 14%)}
+.item-glyph[data-glyph=runes], .item-glyph[data-glyph=bag] {clip-path: polygon(33% 8%,67% 8%,61% 29%,83% 44%,90% 76%,75% 92%,24% 92%,10% 77%,16% 45%,38% 29%)}

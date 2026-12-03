@@ -1,5 +1,5 @@
 import { bossDirectory, extraStyles, guideUrl, learningDifficulty, styleNames } from './encounters.js';
-import { buildLoadout, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponSuggestions } from './loadouts.js';
+import { buildLoadout, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponSuggestions } from './loadouts.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -190,50 +190,97 @@ const gearSlots = [
   ['Legs',2,4],['Hands',1,5],['Feet',2,5],['Ring',3,5]
 ];
 
-function equipmentPanel(parent,style,loadout){
-  const layout=element(parent,'div','');
+const glyphBySlot={Head:'helm',Cape:'cape',Neck:'amulet',Ammo:'ammo',Weapon:'blade',Body:'body',Offhand:'shield',Legs:'legs',Hands:'gloves',Feet:'boots',Ring:'ring'};
+
+function gearGlyph(slot,name=''){
+  const variants=[
+    [/defender/i,'defender'],[/bow|faerdhinen|blowpipe/i,'bow'],[/staff|trident|sceptre|shadow|ayak/i,'staff'],
+    [/helm|faceguard|coif|hood|mask/i,'helm'],[/boots|treads/i,'boots'],[/chaps|platelegs|tassets|skirt/i,'legs'],
+    [/platebody|chestplate|robe top|robe-top|d.hide body/i,'body'],[/pickaxe/i,'pick'],
+    [/potion|brew|restore|stamina|antipoison|super attack|super strength/i,'potion'],[/shark|karambwan|food/i,'fish'],
+    [/runes|rune pouch/i,'runes'],[/bolt|arrow|dart|ammo/i,'ammo'],[/teleport/i,'exit']
+  ];
+  return variants.find(([pattern])=>pattern.test(name))?.[1]??glyphBySlot[slot]??'bag';
+}
+
+function slotIcon(parent,glyph,tone){
+  const icon=element(parent,'span','');
+  icon.className='item-glyph';
+  icon.dataset.glyph=glyph;
+  icon.dataset.tone=tone;
+  icon.setAttribute('aria-hidden','true');
+}
+
+function slotReadout(panel,text){
+  const readout=element(panel,'p',text);
+  readout.className='slot-readout';
+  readout.setAttribute('role','status');
+  return readout;
+}
+
+function selectSlot(layout,button,readout,text){
+  for(const old of layout.querySelectorAll('[aria-pressed=true]'))old.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-pressed','true');
+  readout.textContent=text;
+}
+
+function equipmentPanel(parent,style,loadout,upgrades){
+  const panel=element(parent,'div','');
+  panel.className='slot-panel';
+  element(panel,'div','Equipment · '+styleNames[style]).className='slot-title';
+  const layout=element(panel,'div','');
   layout.className='gear-layout';
   layout.setAttribute('aria-label',styleNames[style]+' equipment');
   const equipped=new Map(loadout.map(slot=>[slot.slot,slot.item]));
-  if(style==='pickaxe'){
-    element(layout,'p',equipped.get('Tool')?.name??'Use the room’s pickaxe spawn.');
-    return;
-  }
-  for(const [slot,column,row] of gearSlots){
-    const tile=element(layout,'div','');
+  const pick=style==='pickaxe';
+  const readout=slotReadout(panel,pick?'Use the room’s pickaxe spawn if needed.':'Tap an equipment slot to inspect it.');
+  for(const [slot,column,row] of pick?[['Tool',2,1]]:gearSlots){
     const item=equipped.get(slot);
-    tile.className='gear-slot'+(item?' filled':'');
-    tile.style.gridColumn=column;
-    tile.style.gridRow=row;
-    element(tile,'small',slot);
-    element(tile,'strong',item?.name??'—');
-    if(item&&!item.confirmed)element(tile,'small','Check bank');
+    const description=item?item.name+(item.confirmed?'':' · Check bank'):'Empty';
+    const button=element(layout,'button','');
+    button.type='button';
+    button.className='gear-slot'+(item?' filled':'');
+    button.style.gridColumn=column;
+    button.style.gridRow=row;
+    button.setAttribute('aria-label',slot+': '+description);
+    button.setAttribute('aria-pressed','false');
+    slotIcon(button,pick?'pick':gearGlyph(slot,item?.name),item?'gear':'empty');
+    element(button,'small',slot);
+    const upgrade=upgrades.find(entry=>entry.slot===slot);
+    button.onclick=()=>selectSlot(layout,button,readout,slot+' · '+description+(upgrade?' · Recommended next: '+upgrade.next:''));
+    if(item&&(slot==='Weapon'||pick))button.onclick();
   }
 }
 
 function packingPanel(parent,items,quantities){
-  const intro=element(parent,'p','');
+  const panel=element(parent,'div','');
+  panel.className='slot-panel';
+  element(panel,'div','Inventory').className='slot-title';
+  const intro=element(panel,'p','');
+  intro.className='slot-capacity';
   intro.setAttribute('role','status');
-  const preview=element(parent,'ol','');
+  const preview=element(panel,'ol','');
   preview.className='bag-grid';
   preview.setAttribute('aria-label','28 inventory slots');
+  const readout=slotReadout(panel,'Tap a packed slot to inspect it.');
   function draw(){
     preview.replaceChildren();
     const {slots,total,extra}=inventorySlots(items,quantities);
     intro.textContent=extra?total+' items planned · remove '+extra+' to fit 28 slots.':total+' of 28 slots planned';
+    intro.classList.toggle('over-capacity',extra>0);
+    readout.textContent='Tap a packed slot to inspect it.';
     for(let i=0;i<28;i++){
       const item=slots[i];
       const tile=element(preview,'li','');
-      if(item){
-        tile.className='bag-slot filled';
-        tile.dataset.kind=item.kind;
-        tile.setAttribute('aria-label','Slot '+(i+1)+': '+item.name);
-        element(tile,'span',item.name);
-      }else{
-        tile.className='bag-slot';
-        tile.setAttribute('aria-label','Slot '+(i+1)+': Empty');
-        element(tile,'small','·');
-      }
+      tile.className='bag-slot'+(item?' filled':'');
+      tile.setAttribute('aria-label','Slot '+(i+1)+': '+(item?.name??'Empty'));
+      if(!item)continue;
+      const button=element(tile,'button','');
+      button.type='button';
+      button.setAttribute('aria-label','Inspect '+item.name+' in slot '+(i+1));
+      button.setAttribute('aria-pressed','false');
+      slotIcon(button,gearGlyph('',item.name),item.kind==='Switch'?'gear':item.kind==='Exit'?'exit':'supply');
+      button.onclick=()=>selectSlot(preview,button,readout,item.name+' · '+item.kind);
     }
   }
   const editing=element(parent,'details','');
@@ -481,7 +528,16 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         }
         if(suggestions.alternatives.length)element(output,'p','Other owned options: '+suggestions.alternatives.join(', ')+'.');
         if(suggestions.budget)element(output,'p','Lower-level option: '+suggestions.budget.name+' ('+suggestions.budget.level+' '+suggestions.budget.skill+').');
-        equipmentPanel(output,activeStyle,allLoadouts[activeStyle]);
+        const upgrades=gearProgression(entry.id,activeStyle,allLoadouts[activeStyle]);
+        equipmentPanel(output,activeStyle,allLoadouts[activeStyle],upgrades);
+        if(upgrades.length){
+          const upgradePanel=element(output,'details','');
+          element(upgradePanel,'summary','Recommended gear progression');
+          const steps=element(upgradePanel,'ul','');
+          for(const step of upgrades){
+            element(steps,'li',step.slot+' · '+(step.current?step.current+' → ':'')+step.next+(step.note?' · '+step.note:''));
+          }
+        }
         if(keris){
           const panel=element(output,'div','');
           element(panel,'h3','Keris for this trip');

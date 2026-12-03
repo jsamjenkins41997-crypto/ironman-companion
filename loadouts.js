@@ -24,8 +24,12 @@ const weapons = {
   pickaxe:[['Crystal pickaxe',71],['Dragon pickaxe',61],['Rune pickaxe',41],['Adamant pickaxe',31],['Iron pickaxe',1]]
 };
 
+const defenderLevels = {
+  'Avernic defender':70,'Dragon defender':60,'Rune defender':40,'Adamant defender':30,
+  'Mithril defender':20,'Black defender':10,'Steel defender':5,'Iron defender':1,'Bronze defender':1
+};
 const armour = {
- melee:{Head:['Torva full helm','Helm of neitiznot','Berserker helm','Rune full helm'],Body:['Torva platebody','Oathplate chestplate','Bandos chestplate','Blood Moon chestplate','Fighter torso','Rune platebody'],Legs:['Torva platelegs','Oathplate legs','Oathplate legplates','Bandos tassets','Blood Moon tassets','Rune platelegs'],Neck:['Amulet of rancour','Amulet of torture','Amulet of fury','Amulet of strength'],Cape:['Infernal cape','Fire cape','Ardougne cloak 1'],Hands:['Ferocious gloves','Barrows gloves','Combat bracelet'],Feet:['Primordial boots','Dragon boots','Climbing boots'],Ring:['Ultor ring','Berserker ring (i)'],Offhand:['Avernic defender','Dragon defender','Rune defender','Rune kiteshield']},
+ melee:{Head:['Torva full helm','Oathplate helm','Neitiznot faceguard','Helm of neitiznot','Berserker helm','Rune full helm','Adamant full helm','Mithril full helm'],Body:['Torva platebody','Oathplate chestplate','Bandos chestplate','Blood Moon chestplate','Fighter torso','Rune platebody'],Legs:['Torva platelegs','Oathplate legs','Oathplate legplates','Bandos tassets','Blood Moon tassets','Rune platelegs'],Neck:['Amulet of rancour','Amulet of torture','Amulet of fury','Amulet of strength'],Cape:['Infernal cape','Fire cape','Ardougne cloak 1'],Hands:['Ferocious gloves','Barrows gloves','Combat bracelet'],Feet:['Primordial boots','Dragon boots','Climbing boots'],Ring:['Ultor ring','Berserker ring (i)'],Offhand:[...Object.keys(defenderLevels),'Rune kiteshield','Adamant kiteshield','Mithril kiteshield','Steel kiteshield']},
  ranged:{Head:['Masori mask','Blessed coif','Black d’hide coif'],Body:['Masori body','Blessed d’hide body','Black d’hide body','Red d’hide body','Green d’hide body','Leather body'],Legs:['Masori chaps','Blessed chaps','Black d’hide chaps','Red d’hide chaps','Green d’hide chaps','Leather chaps'],Neck:['Necklace of anguish','Amulet of fury','Amulet of glory'],Cape:["Dizana's quiver","Ava’s assembler","Ava’s accumulator","Ava’s attractor"],Hands:['Barrows gloves','Black d’hide vambraces'],Offhand:['Twisted buckler','Odium ward','Book of law']},
  magic:{Head:['Ancestral hat','Virtus mask','Ahrim’s hood','Mystic hat','Blue wizard hat'],Body:['Ancestral robe top','Virtus robe top','Ahrim’s robetop','Mystic robe top','Blue wizard robe'],Legs:['Ancestral robe bottom','Virtus robe bottom','Ahrim’s robeskirt','Mystic robe bottom'],Neck:['Occult necklace','Amulet of fury','Amulet of magic'],Cape:['Imbued god cape','God cape'],Hands:['Tormented bracelet','Confliction gauntlets','Barrows gloves'],Offhand:["Elidinis’ ward (f)","Elidinis’ ward","Malediction ward","Mage’s book","Book of the dead"]}
 };
@@ -41,16 +45,42 @@ const special = {
   kril_tsutsaroth:{ranged:[['Scorching bow',77]],slash:[['Emberlight',77],['Arclight',75]]}
 };
 const normalise = name => String(name).toLowerCase().replace(/[’‘']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-const gearKey = name => ({'corrupted bow of faerdhinen':'corrupted bowfa','avernic defender l':'avernic defender'}[normalise(name)]??normalise(name));
+const spellingAliases = {
+  'corrupted bow of faerdhinen':'corrupted bowfa','avernic defender l':'avernic defender',
+  'nezzy':'helm of neitiznot','nezzy helm':'helm of neitiznot','neitiznot helm':'helm of neitiznot',
+  'nietznot':'helm of neitiznot','nietznot helm':'helm of neitiznot','helm of nietznot':'helm of neitiznot',
+  'neiznot helm':'helm of neitiznot','nietznot faceguard':'neitiznot faceguard',
+  'dragon def':'dragon defender','d def':'dragon defender','d defender':'dragon defender',
+  'rune def':'rune defender','avernic':'avernic defender','avernic def':'avernic defender'
+};
+export function gearKey(name){
+  const key=normalise(name);
+  return Object.hasOwn(spellingAliases,key)?spellingAliases[key]:key;
+}
+export function matchesGearSearch(name,query){
+  const search=gearKey(query);
+  return gearKey(name).includes(search)||normalise(name).includes(normalise(query));
+}
+export function uniqueEquipmentNames(names){
+  const standard=new Map(gearCatalog.map(name=>[gearKey(name),name]));
+  const found=new Map();
+  for(const name of names){
+    const key=gearKey(name);
+    if(!found.has(key))found.set(key,standard.get(key)??name);
+  }
+  return [...found.values()];
+}
 const melee = new Set(['stab','slash','crush']);
 const spellStyle = new Set(['magic','fire','earth','freeze']);
 const crystal = ['Crystal helm','Crystal body','Crystal legs'];
 const twoHanded = name => /scythe|soulreaper|halberd|bowfa|faerdhinen|blowpipe|shortbow|scorching bow|twisted bow|tumeken|macuahuitl|spear|temotli/i.test(name);
 const armourLevels = {
   'Torva full helm':80,'Torva platebody':80,'Torva platelegs':80,
+  'Helm of neitiznot':55,'Neitiznot faceguard':70,'Oathplate helm':78,'Berserker helm':45,
+  'Adamant full helm':30,'Mithril full helm':20,'Rune kiteshield':40,'Adamant kiteshield':30,'Mithril kiteshield':20,'Steel kiteshield':5,
   'Oathplate chestplate':78,'Oathplate legplates':78,'Oathplate legs':78,
   'Bandos chestplate':65,'Bandos tassets':65,'Rune platebody':40,'Rune platelegs':40,'Rune full helm':40,
-  'Crystal helm':70,'Crystal body':70,'Crystal legs':70,'Dragon defender':60,'Avernic defender':70,'Rune defender':40,'Masori mask':30,'Masori body':30,'Masori chaps':30,
+  'Crystal helm':70,'Crystal body':70,'Crystal legs':70,'Masori mask':30,'Masori body':30,'Masori chaps':30,
   'Black d’hide body':40,'Green d’hide body':40,'Ancestral hat':65,'Ancestral robe top':65,'Ancestral robe bottom':65,
   'Virtus mask':75,'Virtus robe top':75,'Virtus robe bottom':75,'Mystic robe top':20,'Mystic robe bottom':20,'Mystic hat':20
 };
@@ -166,9 +196,8 @@ export function buildLoadout(state, encounter, style, preview=false, kerisItem=n
       if((levels.Defence??1)<(armourLevels[name]??1)) return false;
       if(name.startsWith('Masori')&&(levels.Ranged??1)<80) return false;
       if(crystal.includes(name)&&(levels.Agility??1)<50) return false;
-      if(name==='Avernic defender'&&(levels.Attack??1)<70) return false;
-      if(name==='Dragon defender'&&(levels.Attack??1)<60) return false;
-      if(name==='Rune defender'&&(levels.Attack??1)<40) return false;
+      const defenderLevel=defenderLevels[name];
+      if(defenderLevel&&Math.min(levels.Attack??1,levels.Defence??1)<defenderLevel)return false;
       return true;
     }).map(equipment).find(Boolean);
     if(item) slots.push({slot,item});
@@ -331,7 +360,7 @@ export function inventorySlots(items,quantities={}) {
 
 
 export function parseGearEntry(text, owned, additionalNames=[]) {
-  const canonical=new Map([...gearCatalog,...additionalNames].map(name=>[gearKey(name),name]));
+  const canonical=new Map(uniqueEquipmentNames([...gearCatalog,...additionalNames]).map(name=>[gearKey(name),name]));
   const known=new Set(owned.map(gearKey));
   const aliases={
     whip:'Abyssal whip', fang:"Osmumten's fang", bowfa:'Bow of faerdhinen', blowpipe:'Toxic blowpipe',
@@ -353,4 +382,32 @@ export function parseGearEntry(text, owned, additionalNames=[]) {
     if(!matched)custom.push(item);
   }
   return {added,custom};
+}
+
+
+const upgradeNotes={
+  'Helm of neitiznot':'55 Defence and The Fremennik Isles',
+  'Neitiznot faceguard':'70 Defence, The Fremennik Exiles, and a Basilisk jaw',
+  'Dragon defender':'60 Attack and Defence; Warriors’ Guild basement Cyclopes',
+  'Avernic defender':'70 Attack and Defence; upgrade a Dragon defender with an Avernic defender hilt from Theatre of Blood'
+};
+
+export function gearProgression(encounter,style,loadout){
+  if(style==='pickaxe')return [];
+  const group=melee.has(style)?'melee':spellStyle.has(style)?'magic':'ranged';
+  const worn=new Map(loadout.map(({slot,item})=>[slot,item?.name]));
+  const weapon=worn.get('Weapon')??'';
+  const head=/bowfa|faerdhinen/i.test(weapon)?['Crystal helm',...armour.ranged.Head]:armour[group].Head;
+  const offhand=twoHanded(weapon)?[]:armour[group].Offhand??[];
+  const paths=[['Weapon',weaponCandidates(encounter,style).map(([name])=>name)],['Head',head],['Offhand',offhand]];
+  return paths.flatMap(([slot,path])=>{
+    const distinct=[...new Set(path)];
+    const current=worn.get(slot);
+    const index=distinct.findIndex(name=>gearKey(name)===gearKey(current??''));
+    if(!distinct.length||index===0||(current&&index<0))return [];
+    const next=distinct[index<0?distinct.length-1:index-1];
+    const note=upgradeNotes[next]??(defenderLevels[next]?
+      defenderLevels[next]+' Attack and Defence; Warriors’ Guild':null);
+    return [{slot,current,next,note}];
+  });
 }
