@@ -140,6 +140,11 @@ const pixels = {
     '....13331...', '...14111....', '..141.......', '.1411.......',
     '.1141.......', '.111........', '............', '............'
   ],
+  scroll: [
+    '....111111..', '...14333341.', '...13333331.', '....121231..',
+    '....123331..', '....121231..', '....123331..', '....123331..',
+    '..14333341..', '..13333331..', '...111111...', '............'
+  ],
   exit: [
     '....1111....', '...133331...', '..13333331..', '..13322331..',
     '..13222231..', '..13234231..', '..13244431..', '..13234231..',
@@ -162,7 +167,7 @@ const matches = [
   [/boots|treads/, 'boots'], [/gloves|bracelet|gauntlets|vambraces/, 'hands'],
   [/shark/, 'shark'], [/karambwan/, 'fish'], [/brew|ranging potion|super combat/, 'flask'],
   [/restore|potion|stamina|super attack|super strength/, 'potion'], [/teleport/, 'exit'],
-  [/ammo|bolts?|arrows?|darts?/, 'ammo'], [/runes|pouch/, 'pouch'], [/pickaxe/, 'polearm']
+  [/blessing/, 'scroll'], [/ammo|bolts?|arrows?|darts?/, 'ammo'], [/runes|pouch/, 'pouch'], [/pickaxe/, 'polearm']
 ];
 const palettes = [
   [/abyssal whip|abyssal tentacle/, ['#231622','#753748','#bc596d','#d2a08a']],

@@ -20,6 +20,8 @@ const weapons = {
   ranged:[['Corrupted Bowfa',80],['Bow of faerdhinen',80],['Toxic blowpipe',75],['Scorching bow',77],['Rune crossbow',61],['Magic shortbow (i)',50],['Magic shortbow',50],['Yew shortbow',40],['Maple shortbow',30],['Oak shortbow',5],['Shortbow',1]],
   heavy:[['Dragon hunter crossbow',70],['Zaryte crossbow',80],['Armadyl crossbow',70],['Dragon crossbow',64],['Rune crossbow',61],['Adamant crossbow',46],['Steel crossbow',31]],
   magic:[["Tumeken's shadow",85],['Sanguinesti staff',82],['Eye of Ayak',75],['Trident of the swamp',78],['Trident of the seas',75],["Warped sceptre",62],['Iban’s staff (u)',50],['Mystic fire staff',40],['Staff of fire',1],['Staff of air',1]],
+  air:[['Harmonised nightmare staff',82],['Mystic air staff',40],['Air battlestaff',30],['Staff of air',1]],
+  water:[['Harmonised nightmare staff',82],['Mystic water staff',40],['Water battlestaff',30],['Staff of water',1]],
   fire:[['Harmonised nightmare staff',82],['Mystic fire staff',40],['Fire battlestaff',30],['Staff of fire',1]],
   earth:[['Harmonised nightmare staff',82],['Mystic earth staff',40],['Earth battlestaff',30],['Staff of earth',1]],
   freeze:[['Kodai wand',80],['Ancient sceptre',70],['Ancient staff',50]],
@@ -35,7 +37,62 @@ const armour = {
  ranged:{Head:['Masori mask','Blessed coif','Black d’hide coif'],Body:['Masori body','Blessed d’hide body','Black d’hide body','Red d’hide body','Green d’hide body','Leather body'],Legs:['Masori chaps','Blessed chaps','Black d’hide chaps','Red d’hide chaps','Green d’hide chaps','Leather chaps'],Neck:['Necklace of anguish','Amulet of fury','Amulet of glory'],Cape:["Dizana's quiver","Ava’s assembler","Ava’s accumulator","Ava’s attractor"],Hands:['Barrows gloves','Black d’hide vambraces'],Offhand:['Twisted buckler','Odium ward','Book of law']},
  magic:{Head:['Ancestral hat','Virtus mask','Ahrim’s hood','Mystic hat','Blue wizard hat'],Body:['Ancestral robe top','Virtus robe top','Ahrim’s robetop','Mystic robe top','Blue wizard robe'],Legs:['Ancestral robe bottom','Virtus robe bottom','Ahrim’s robeskirt','Mystic robe bottom'],Neck:['Occult necklace','Amulet of fury','Amulet of magic'],Cape:['Imbued god cape','God cape'],Hands:['Tormented bracelet','Confliction gauntlets','Barrows gloves'],Offhand:["Elidinis’ ward (f)","Elidinis’ ward","Malediction ward","Mage’s book","Book of the dead"]}
 };
+const gods = ['Ancient','Armadyl','Bandos','Guthix','Saradomin','Zamorak'];
+const blessings = ["Rada's blessing 4","Rada's blessing 3","Rada's blessing 2",'Holy blessing','Unholy blessing',
+  'Honourable blessing','War blessing','Ancient blessing','Peaceful blessing',"Rada's blessing 1"];
+const utilityRings = ['Lightbearer','Ring of suffering (i)','Ring of the gods (i)','Ring of suffering','Ring of the gods',"Explorer's ring 4","Explorer's ring 3","Explorer's ring 2","Explorer's ring 1"];
+const blessedPieces = slot=>gods.map(god=>god+" d’hide "+slot);
+const rankedArmour = {
+  melee:{
+    Head:['Torva full helm','Oathplate helm','Neitiznot faceguard','Helm of neitiznot','Blood Moon helm',...armour.melee.Head.slice(4)],
+    Body:[...armour.melee.Body,'Dragon platebody','Adamant platebody','Mithril platebody','Steel platebody','Iron platebody','Bronze platebody'],
+    Legs:[...armour.melee.Legs,'Dragon platelegs','Adamant platelegs','Mithril platelegs','Steel platelegs','Iron platelegs','Bronze platelegs'],
+    Feet:['Avernic treads','Primordial boots','Dragon boots','Rune boots','Climbing boots'],
+    Ring:['Ultor ring','Berserker ring (i)','Berserker ring','Brimstone ring',...utilityRings]
+  },
+  ranged:{
+    Head:['Masori mask (f)','Masori mask','Eclipse Moon helm',...blessedPieces('coif'),'Black d’hide coif','Snakeskin bandana','Coif','Leather cowl'],
+    Body:['Masori body (f)','Masori body','Eclipse Moon chestplate',...blessedPieces('body'),...armour.ranged.Body.slice(2,4),'Blue d’hide body',...armour.ranged.Body.slice(4)],
+    Legs:['Masori chaps (f)','Masori chaps','Eclipse Moon tassets',...blessedPieces('chaps'),...armour.ranged.Legs.slice(2,4),'Blue d’hide chaps',...armour.ranged.Legs.slice(4)],
+    Feet:['Avernic treads','Pegasian boots','Ranger boots',...blessedPieces('boots'),'Mixed hide boots','Snakeskin boots','Leather boots'],
+    Ring:['Venator ring','Archers ring (i)','Archers ring','Brimstone ring',...utilityRings]
+  },
+  magic:{
+    Head:['Ancestral hat','Virtus mask','Blue Moon helm','Ahrim’s hood','Mystic hat','Blue wizard hat'],
+    Body:['Ancestral robe top','Virtus robe top','Blue Moon chestplate','Ahrim’s robetop','Mystic robe top','Blue wizard robe'],
+    Legs:['Ancestral robe bottom','Virtus robe bottom','Blue Moon tassets','Ahrim’s robeskirt','Mystic robe bottom','Zamorak monk bottom'],
+    Feet:['Avernic treads','Eternal boots','Infinity boots','Mystic boots','Mystic boots (light)','Mystic boots (dark)'],
+    Ring:['Magus ring','Seers ring (i)','Ring of shadows','Brimstone ring','Seers ring',...utilityRings]
+  }
+};
+const arrows = ['Bronze arrow','Iron arrow','Steel arrow','Mithril arrow','Adamant arrow','Rune arrow','Amethyst arrow','Dragon arrow'];
+const arrowCaps = {'Shortbow':1,'Oak shortbow':2,'Maple shortbow':4,'Yew shortbow':5,'Magic shortbow':6,
+  'Magic shortbow (i)':6,'Bone shortbow':6,'Scorching bow':7,'Twisted bow':7};
+const bolts = [['Bronze bolts'],['Iron bolts'],['Steel bolts'],['Mithril bolts'],
+  ['Diamond bolts (e)','Ruby bolts (e)','Adamant bolts'],['Runite bolts'],
+  ['Diamond dragon bolts (e)','Ruby dragon bolts (e)','Dragon bolts']];
+const boltCaps = {'Steel crossbow':2,'Adamant crossbow':4,'Rune crossbow':5,
+  'Dragon crossbow':6,'Dragon hunter crossbow':6,'Armadyl crossbow':6,'Zaryte crossbow':6};
+const doom='doom_of_mokhaiotl';
+const doomWeapons={
+  ranged:[['Twisted bow',85],['Scorching bow',77]],
+  slash:[['Emberlight',77],['Arclight',75],['Darklight',1]],
+  magic:[['Purging staff',77],['Slayer’s staff',50]]
+};
+const doomBudget={
+  ranged:[['Scorching bow',77],['Rune crossbow',61]],
+  slash:[['Darklight',1],['Arclight',75],['Emberlight',77]],
+  magic:[['Slayer’s staff',50],['Purging staff',77]]
+};
+const demons=new Set([doom,'abyssal_sire','cerberus','duke_sucellus','kril_tsutsaroth','skotizo','yama']);
+const dragons=new Set(['alchemical_hydra','king_black_dragon','vorkath','the_hueycoatl']);
+const demonWeapons={slash:doomWeapons.slash,ranged:[['Scorching bow',77]],magic:doomWeapons.magic};
+const dragonWeapons={stab:[['Dragon hunter lance',78]],heavy:[['Dragon hunter crossbow',70]],magic:[['Dragon hunter wand',65]]};
+const eliteVoid = {Head:'Void ranger helm',Body:'Elite void top',Legs:'Elite void robe',Hands:'Void knight gloves'};
+const lowCostWeapon=/^(rune |adamant |mithril |steel |bronze |iron |magic shortbow|oak shortbow|shortbow|maple shortbow|yew shortbow|dragon (scimitar|mace|sword)|zombie axe|iban|warped sceptre|mystic |staff of |bone )/i;
+const lowCostArmour=/^(rune |adamant |mithril |steel |iron |bronze |helm of neitiznot|blood moon|blue moon|eclipse moon|berserker helm|fighter torso|dragon boots|climbing boots|mystic |leather |coif$|snakeskin |green d|blue d|red d|black d|blessed |mixed hide|amulet of (glory|strength|magic)|explorer|ardy|ardougne)/i;
 const special = {
+  [doom]:doomWeapons,
   scurrius:{crush:[['Bone mace',50]],ranged:[['Bone shortbow',50]],magic:[['Bone staff',50]]},
   corporeal_beast:{stab:[['Zamorakian spear',70],['Dragon spear',60],['Rune spear',40]]},
   vorkath:{heavy:[['Dragon hunter crossbow',70]],stab:[['Dragon hunter lance',78]]},
@@ -49,6 +106,7 @@ const special = {
 const normalise = name => String(name).toLowerCase().replace(/[’‘']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const spellingAliases = {
   'corrupted bow of faerdhinen':'corrupted bowfa','avernic defender l':'avernic defender',
+  'bow of faerdhinen c':'corrupted bowfa','bowfa c':'corrupted bowfa','bow of faerdhinen charged':'bow of faerdhinen',
   'nezzy':'helm of neitiznot','nezzy helm':'helm of neitiznot','neitiznot helm':'helm of neitiznot',
   'nietznot':'helm of neitiznot','nietznot helm':'helm of neitiznot','helm of nietznot':'helm of neitiznot',
   'neiznot helm':'helm of neitiznot','nietznot faceguard':'neitiznot faceguard',
@@ -56,7 +114,9 @@ const spellingAliases = {
   'rune def':'rune defender','avernic':'avernic defender','avernic def':'avernic defender'
 };
 export function gearKey(name){
-  const key=normalise(name);
+  const key=normalise(name).replace(/^((?:blood|blue|eclipse) moon (?:helm|chestplate|tassets)) used$/,'$1')
+    .replace(/^((?:ahrims (?:hood|robetop|robeskirt)))(?: (?:100|75|50|25))$/,'$1')
+    .replace(/^(bronze|iron|steel|mithril|adamant|rune|amethyst|dragon|seeking dragon) arrows$/,'$1 arrow');
   return Object.hasOwn(spellingAliases,key)?spellingAliases[key]:key;
 }
 export function matchesGearSearch(name,query){
@@ -73,7 +133,7 @@ export function uniqueEquipmentNames(names){
   return [...found.values()];
 }
 const melee = new Set(['stab','slash','crush']);
-const spellStyle = new Set(['magic','fire','earth','freeze']);
+const spellStyle = new Set(['magic','air','water','fire','earth','freeze']);
 const crystal = ['Crystal helm','Crystal body','Crystal legs'];
 const twoHanded = name => /scythe|soulreaper|halberd|bowfa|faerdhinen|blowpipe|shortbow|scorching bow|twisted bow|tumeken|macuahuitl|spear|temotli/i.test(name);
 const armourLevels = {
@@ -90,7 +150,10 @@ const armourLevels = {
 export const gearCatalog = [...new Set([
   ...Object.values(weapons).flat().map(([name])=>name),
   ...Object.values(special).flatMap(styles=>Object.values(styles).flat().map(([name])=>name)),
-  ...Object.values(armour).flatMap(slots=>Object.values(slots).flat()),...crystal,
+  ...Object.values(dragonWeapons).flat().map(([name])=>name),
+  ...Object.values(armour).flatMap(slots=>Object.values(slots).flat()),
+  ...Object.values(rankedArmour).flatMap(slots=>Object.values(slots).flat()),...crystal,
+  ...blessings,...arrows,...bolts.flat(),'Seeking dragon arrow','Broad bolts',...Object.values(eliteVoid),
   'Keris','Keris partisan','Keris partisan of breaching','Keris partisan of the sun','Keris partisan of corruption','Keris partisan of Amascut',
   'Breach of the Scarab','Jewel of the Sun','Eye of the Corruptor','Jewel of Amascut',
   'Tortugan shield','Anti-dragon shield','Dragonfire shield','Dragonfire ward','Salve amulet(e)','Salve amulet(ei)'
@@ -136,24 +199,77 @@ export function loggedGear(state){
 }
 
 
-function weaponCandidates(encounter,style){
-  const encounterChoices=special[encounter]?.[style]??[];
-  return encounter==='corporeal_beast'&&style==='stab'?
+function weaponCandidates(encounter,style,attributes=[]){
+  const encounterChoices=[...(special[encounter]?.[style]??[])];
+  if(encounter!==doom&&(demons.has(encounter)||attributes.includes('demon')))encounterChoices.push(...(demonWeapons[style]??[]));
+  if(dragons.has(encounter)||attributes.includes('dragon'))encounterChoices.push(...(dragonWeapons[style]??[]));
+  return (encounter==='corporeal_beast'&&style==='stab')||(encounter===doom&&['slash','magic'].includes(style))?
     encounterChoices:[...encounterChoices,...(weapons[style]??[])];
 }
 
 function weaponRequirements(state,style){
   const levels=state.levels??{};
   const skill=melee.has(style)?'Attack':spellStyle.has(style)?'Magic':style==='pickaxe'?'Mining':'Ranged';
-  return {skill,level:levels[skill]??1,agility:levels.Agility??1};
+  return {skill,level:levels[skill]??1,agility:levels.Agility??1,
+    attack:levels.Attack??1,slayer:levels.Slayer??1};
 }
 
 function meetsWeaponRequirements([name,required],requirements){
-  return requirements.level>=required&&(!/bowfa|faerdhinen/i.test(name)||requirements.agility>=70);
+  return requirements.level>=required&&(!/bowfa|faerdhinen/i.test(name)||requirements.agility>=70)&&
+    (name!=='Purging staff'||requirements.attack>=50)&&
+    (name!=='Slayer’s staff'||requirements.slayer>=55);
 }
 
-export function weaponSuggestions(state,encounter,style,selectedItem){
-  const candidates=weaponCandidates(encounter,style);
+const extraArmourLevels={
+  'Avernic treads':80,'Primordial boots':75,'Dragon boots':60,'Rune boots':40,'Pegasian boots':75,
+  'Snakeskin boots':30,'Snakeskin bandana':30,'Mixed hide boots':50,'Eternal boots':75,
+  'Infinity boots':25,'Mystic boots':20,'Mystic boots (light)':20,'Mystic boots (dark)':20,'Coif':20
+};
+
+function canEquipArmour(name,levels){
+  const min=(skill,level)=>(levels[skill]??1)>=level;
+  if(!min('Defence',armourLevels[name]??extraArmourLevels[name]??1))return false;
+  const moon=/^(Blood|Blue|Eclipse) Moon /.exec(name)?.[1];
+  if(moon&&(!min('Defence',50)||!min({Blood:'Strength',Blue:'Magic',Eclipse:'Ranged'}[moon],75)))return false;
+  const defenderLevel=defenderLevels[name];
+  if(defenderLevel&&!min('Attack',defenderLevel))return false;
+  if(defenderLevel&&!min('Defence',defenderLevel))return false;
+  if(crystal.includes(name)&&!min('Agility',50))return false;
+  if(name.startsWith('Masori')&&(!min('Ranged',80)||!min('Defence',name.endsWith('(f)')?80:30)))return false;
+  const dragonhide=/^(Ancient|Armadyl|Bandos|Guthix|Saradomin|Zamorak|Black|Red|Blue|Green) d’hide (.+)$/.exec(name);
+  if(dragonhide){
+    const [,type,piece]=dragonhide;
+    if(!min('Ranged',{Green:40,Blue:50,Red:60}[type]??70))return false;
+    if(['body','boots','coif'].includes(piece)&&!min('Defence',40))return false;
+  }
+  const bootRange={'Pegasian boots':75,'Ranger boots':40,'Mixed hide boots':60,'Snakeskin boots':30,'Snakeskin bandana':30,'Coif':20};
+  if(bootRange[name]&&!min('Ranged',bootRange[name]))return false;
+  const magicLevel=/^Ancestral/.test(name)?75:/^Virtus/.test(name)?78:/^Ahrim/.test(name)?70:
+    /^Mystic (hat|robe|boots)/.test(name)?40:name==='Eternal boots'?75:name==='Infinity boots'?50:1;
+  if(!min('Magic',magicLevel)||(/^Ahrim/.test(name)&&!min('Defence',70)))return false;
+  const material=/^(Dragon|Adamant|Mithril|Steel) plate(?:body|legs)$/.exec(name)?.[1];
+  return !material||min('Defence',{Dragon:60,Adamant:30,Mithril:20,Steel:5}[material]);
+}
+
+export function weaponAmmo(weapon,encounter,levels={},budget=false){
+  if(Object.hasOwn(arrowCaps,weapon)){
+    const candidates=arrows.slice(0,arrowCaps[weapon]+1).reverse();
+    if(budget){
+      const economical=candidates.filter(arrow=>!['Dragon arrow','Amethyst arrow'].includes(arrow));
+      return [...economical,...candidates.filter(arrow=>!economical.includes(arrow))];
+    }
+    return encounter===doom&&arrowCaps[weapon]===7?['Seeking dragon arrow',...candidates]:candidates;
+  }
+  if(!Object.hasOwn(boltCaps,weapon))return null;
+  const cap=boltCaps[weapon];
+  const candidates=bolts.slice(0,cap+1).reverse().flat();
+  if(cap>=5&&(levels.Slayer??1)>=55)candidates.splice(candidates.indexOf('Adamant bolts'),0,'Broad bolts');
+  if(!budget)return candidates;
+  return [...candidates.filter(bolt=>!bolt.toLowerCase().includes('dragon')),...candidates.filter(bolt=>bolt.toLowerCase().includes('dragon'))];
+}
+
+export function weaponSuggestions(state,encounter,style,selectedItem,attributes){
+  const candidates=weaponCandidates(encounter,style,attributes);
   const requirements=weaponRequirements(state,style);
   const owned=new Set(equipmentOwned(state).map(gearKey));
   const reference=candidates[0]?.[0]??null;
@@ -170,38 +286,52 @@ export function weaponSuggestions(state,encounter,style,selectedItem){
   return {reference,alternatives:alternatives.slice(0,3),budget:budget?{name:budget[0],level:budget[1],skill:requirements.skill}:null};
 }
 
-export function buildLoadout(state, encounter, style, preview=false, kerisItem=null) {
+export function buildLoadout(state, encounter, style, preview=false, kerisItem=null, budget=false, attributes=[]) {
   const levels=state.levels??{};
   const confirmed=new Set(equipmentOwned(state).map(gearKey));
   const possible=new Set(preview ? loggedGear(state).map(gearKey) : []);
   const equipment = name => {
     if (confirmed.has(gearKey(name))) return {name, confirmed:true};
+    if (name==='Helm of neitiznot'&&confirmed.has('helm of neitiznot or')) return {name:'Helm of Neitiznot (or)',confirmed:true};
     if (possible.has(gearKey(name))) return {name, confirmed:false};
     return null;
   };
   const group=melee.has(style)?'melee':spellStyle.has(style)?'magic':'ranged';
   const requirements=weaponRequirements(state,style);
-  const candidates=weaponCandidates(encounter,style);
+  let candidates=weaponCandidates(encounter,style,attributes);
+  if(budget&&encounter===doom&&doomBudget[style])candidates=[...doomBudget[style],...candidates];
+  else if(budget&&encounter!=='corporeal_beast'){
+    const specialised=special[encounter]?.[style]??[];
+    candidates=[...specialised,...candidates.filter(([name])=>lowCostWeapon.test(name)),...candidates];
+  }
   const fallback=style==='stab'&&kerisItem?{name:kerisItem.name,confirmed:true}:null;
   const weapon=candidates.filter(candidate=>meetsWeaponRequirements(candidate,requirements)).map(([name])=>equipment(name)).find(Boolean)??fallback;
   const slots=[{slot:style==='pickaxe'?'Tool':'Weapon',item:weapon??null}];
   if(style==='pickaxe') return slots;
   const bowfa=/bowfa|faerdhinen/i.test(weapon?.name??'');
-  for(const [slot,options] of Object.entries(armour[group])){
+  const exactAmmo=weaponAmmo(weapon?.name,encounter,levels,budget);
+  const ammo=(exactAmmo??blessings).map(equipment).find(item=>item?.confirmed);
+  if(ammo)slots.push({slot:'Ammo',item:ammo});
+  const completeVoid=(confirmed.has(gearKey('Elite Void ranged'))||Object.values(eliteVoid).every(name=>confirmed.has(gearKey(name))))&&
+    ['Attack','Strength','Magic','Defence','Ranged','Hitpoints'].every(skill=>(levels[skill]??1)>=42)&&(levels.Prayer??1)>=22;
+  const useVoid=encounter===doom&&group==='ranged'&&!bowfa&&completeVoid&&
+    (budget||weapon?.name==='Scorching bow'||weapon?.name==='Twisted bow');
+  const groupArmour={...armour[group],...rankedArmour[group]};
+  for(const [slot,options] of Object.entries(groupArmour)){
     if(slot==='Offhand'&&twoHanded(weapon?.name??''))continue;
+    if(useVoid&&Object.hasOwn(eliteVoid,slot)){
+      slots.push({slot,item:{name:eliteVoid[slot],confirmed:true}});
+      continue;
+    }
     let choices=options;
-    if(bowfa&&['Head','Body','Legs'].includes(slot)) choices=[crystal[['Head','Body','Legs'].indexOf(slot)],...options];
+    if(budget)choices=[...options.filter(name=>lowCostArmour.test(name)),...options];
+    if(bowfa&&['Head','Body','Legs'].includes(slot)) choices=[crystal[['Head','Body','Legs'].indexOf(slot)],...choices];
+    if(encounter===doom&&slot==='Ring')choices=['Lightbearer',...choices];
     if(slot==='Offhand'&&['king_black_dragon','vorkath'].includes(encounter))choices=['Dragonfire ward','Dragonfire shield','Anti-dragon shield',...choices];
     if(slot==='Offhand'&&encounter==='shellbane_gryphon')choices=['Tortugan shield',...choices];
-    if(slot==='Neck'&&['barrows_chests','vorkath'].includes(encounter)&&style!=='magic') choices=['Salve amulet(ei)',...choices];
-    const item=choices.filter(name=>{
-      if((levels.Defence??1)<(armourLevels[name]??1)) return false;
-      if(name.startsWith('Masori')&&(levels.Ranged??1)<80) return false;
-      if(crystal.includes(name)&&(levels.Agility??1)<50) return false;
-      const defenderLevel=defenderLevels[name];
-      if(defenderLevel&&Math.min(levels.Attack??1,levels.Defence??1)<defenderLevel)return false;
-      return true;
-    }).map(equipment).find(Boolean);
+    if(slot==='Neck'&&(encounter==='vorkath'||(encounter!=='barrows_chests'&&attributes.includes('undead'))))
+      choices=['Salve amulet(ei)',...(group==='melee'?['Salve amulet(e)']:[]),...choices];
+    const item=choices.filter(name=>canEquipArmour(name,levels)).map(equipment).find(Boolean);
     if(item) slots.push({slot,item});
   }
   return slots;
@@ -257,7 +387,8 @@ const stockGroups=[
 const protection={
   zulrah:'Antivenom or another venom plan',vorkath:'Dragonfire protection and Crumble Undead runes',
   king_black_dragon:'Dragonfire protection',kreearra:'Check your tanking and healing supplies',
-  kril_tsutsaroth:'Antipoison',scorpia:'Antipoison',kalphite_queen:'Antipoison if needed'
+  kril_tsutsaroth:'Antipoison',scorpia:'Antipoison',kalphite_queen:'Antipoison if needed',
+  [doom]:'Anti-venom and Arceuus demonbane spell runes for deeper delves'
 };
 export function inventoryPlan(state, id, styles, roomNames=[]) {
   const rows=stockGroups.map(([label,names])=>{
@@ -268,8 +399,9 @@ export function inventoryPlan(state, id, styles, roomNames=[]) {
   if(styles.some(style=>melee.has(style)))prep.add('Melee boost if you use one');
   if(styles.includes('ranged')||styles.includes('heavy'))prep.add('Compatible ammo or weapon charges, if required');
   if(styles.some(style=>spellStyle.has(style)))prep.add('Runes or charges for your chosen spellbook and weapon');
-  if(styles.includes('fire'))prep.add('Fire spell runes and the Standard spellbook');
-  if(styles.includes('earth'))prep.add('Earth spell runes and the Standard spellbook');
+  for(const element of ['air','water','fire','earth']){
+    if(styles.includes(element))prep.add(element[0].toUpperCase()+element.slice(1)+' spell runes and the Standard spellbook');
+  }
   if(styles.includes('freeze'))prep.add('Ancient Magicks freeze runes');
   if(styles.includes('pickaxe'))prep.add('Pickaxe for Guardians, or use the room spawn');
   if(roomNames.some(room=>/Vespula|Shamans/i.test(room)))prep.add('Antipoison and extra prayer restoration as needed for the selected room');
@@ -278,7 +410,7 @@ export function inventoryPlan(state, id, styles, roomNames=[]) {
   return {rows,prep:[...prep]};
 }
 
-export function matchupEffects(id,loadout,kerisItem,roomNames=[]) {
+export function matchupEffects(id,loadout,kerisItem,roomNames=[],attributes=[]) {
   const weapon=loadout.find(entry=>entry.slot==='Weapon')?.item?.name??'';
   const items=new Set(loadout.map(entry=>entry.item?.name));
   const effects=[];
@@ -291,11 +423,13 @@ export function matchupEffects(id,loadout,kerisItem,roomNames=[]) {
       .reduce(([a,d],[,x,y])=>[a+x,d+y],[0,0]);
     if(accuracy) effects.push('The crystal pieces in this setup give the bow +'+accuracy+'% accuracy and +'+damage+'% damage.');
   }
-  if(['vorkath','king_black_dragon','alchemical_hydra'].includes(id)&&/dragon hunter/i.test(weapon)){
+  if((dragons.has(id)||attributes.includes('dragon'))&&/dragon hunter/i.test(weapon)){
     effects.push('Dragonbane boosts damage and accuracy against this draconic target.');
   }
-  if(['kril_tsutsaroth','skotizo','yama'].includes(id)&&/emberlight|arclight|scorching bow/i.test(weapon)){
-    effects.push('Demonbane boosts damage and accuracy against susceptible demons here.');
+  if((demons.has(id)||attributes.includes('demon'))&&/emberlight|arclight|darklight|scorching bow|purging staff|slayer.s staff/i.test(weapon)){
+    if(id===doom)effects.push('Demonbane interrupts Doom’s shield charge and handles larvae vulnerable to this style.');
+    else if(id==='duke_sucellus')effects.push('Duke is demonic and resists part of the demonbane bonus.');
+    else effects.push('Demonbane applies against susceptible demons. For a staff, cast the matching Arceuus spell.');
   }
   if(kerisItem && (id==='kalphite_queen'||roomNames.includes('Kephri'))){
     if(kerisItem.key==='amascut'){
@@ -322,9 +456,13 @@ export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter
     else if (stock>0) add(name,Math.min(quantity,stock));
   };
   const worn=new Set((loadouts[primary]??[]).map(slot=>slot.item?.name));
+  if(encounter.id===doom&&loadouts[primary]?.[0]?.item?.name==='Twisted bow'&&equipmentOwned(state).some(name=>gearKey(name)==='scorching bow'))
+    add('Scorching bow',1,'Switch');
   for(const style of styles){
     if(style===primary)continue;
-    for(const {item} of loadouts[style]){
+    for(const {slot,item} of loadouts[style]){
+      if(encounter.id===doom&&slot!=='Weapon'&&slot!=='Ammo')continue;
+      if(slot==='Ammo'&&item&&!weaponAmmo(loadouts[style][0]?.item?.name,encounter.id,state.levels))continue;
       if(item&&!worn.has(item.name))add(item.name,1,item.confirmed?'Switch':'Check bank');
     }
   }
@@ -339,11 +477,14 @@ export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter
   }
   if(styles.includes('ranged')||styles.includes('heavy')){
     supply(['Ranging potion(4)'],1);
-    const rangedWeapons=styles.filter(style=>style==='ranged'||style==='heavy').map(style=>loadouts[style][0]?.item?.name??'');
-    if(rangedWeapons.some(name=>!/bowfa|faerdhinen/i.test(name)))add('Ammo or charges',1,'Check weapon');
+    const rangedSets=styles.filter(style=>style==='ranged'||style==='heavy').map(style=>loadouts[style]);
+    if(rangedSets.some(set=>/blowpipe/i.test(set[0]?.item?.name??'')))add('Blowpipe darts and scales',1,'Check charges');
+    if(rangedSets.some(set=>weaponAmmo(set[0]?.item?.name,encounter.id,state.levels)&&!set.some(({slot})=>slot==='Ammo')))
+      add('Compatible ammo',1,'Check bank');
   }
   if(styles.some(style=>spellStyle.has(style)))add('Rune pouch or spell runes');
   if(encounter.id.startsWith('chambers_of_xeric'))supply(['Stamina(4)'],1);
+  if(encounter.id===doom)supply(['Extended anti-venom+(4)','Anti-venom+(4)'],1);
   add('Teleport out',1,'Exit');
   return [...items.values()];
 }
@@ -394,14 +535,16 @@ const upgradeNotes={
   'Avernic defender':'70 Attack and Defence; upgrade a Dragon defender with an Avernic defender hilt from Theatre of Blood'
 };
 
-export function gearProgression(encounter,style,loadout){
+export function gearProgression(encounter,style,loadout,attributes){
   if(style==='pickaxe')return [];
   const group=melee.has(style)?'melee':spellStyle.has(style)?'magic':'ranged';
   const worn=new Map(loadout.map(({slot,item})=>[slot,item?.name]));
   const weapon=worn.get('Weapon')??'';
-  const head=/bowfa|faerdhinen/i.test(weapon)?['Crystal helm',...armour.ranged.Head]:armour[group].Head;
+  const head=/bowfa|faerdhinen/i.test(weapon)?['Crystal helm',...rankedArmour.ranged.Head]:rankedArmour[group].Head;
   const offhand=twoHanded(weapon)?[]:armour[group].Offhand??[];
-  const paths=[['Weapon',weaponCandidates(encounter,style).map(([name])=>name)],['Head',head],['Offhand',offhand]];
+  const preferredArmour={...armour[group],...rankedArmour[group]};
+  const paths=[['Weapon',weaponCandidates(encounter,style,attributes).map(([name])=>name)],
+    ['Head',head],...['Body','Legs','Feet','Ring'].map(slot=>[slot,preferredArmour[slot]]),['Offhand',offhand]];
   return paths.flatMap(([slot,path])=>{
     const distinct=[...new Set(path)];
     const current=worn.get(slot);

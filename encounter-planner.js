@@ -1,7 +1,8 @@
 import { bossDirectory, extraStyles, guideUrl, learningDifficulty, styleNames } from './encounters.js';
-import { buildLoadout, gearKey, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponSuggestions } from './loadouts.js';
+import { buildLoadout, gearKey, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponAmmo, weaponSuggestions } from './loadouts.js';
 import { bankItems, equipmentOwned, equipmentSource, itemWikiUrl, loadItemCatalog, parseBankExport, searchItems } from './item-catalog.js';
 import { itemPixels, paintItemPixels } from './item-pixels.js';
+import { defenceTypes, encounterTargets, loadTargetCatalog, preferredTargetStyle, targetSource } from './target-matchups.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -236,6 +237,7 @@ function equipmentPanel(parent,style,loadout,upgrades){
   const equipped=new Map(loadout.map(slot=>[slot.slot,slot.item]));
   const pick=style==='pickaxe';
   const readout=slotReadout(panel,pick?'Use the room’s pickaxe spawn if needed.':'Tap an equipment slot to inspect it.');
+  const weapon=equipped.get('Weapon')?.name;
   for(const [slot,column,row] of pick?[['Tool',2,1]]:gearSlots){
     const item=equipped.get(slot);
     const description=item?item.name+(item.confirmed?'':' · Check bank'):'Empty';
@@ -249,7 +251,9 @@ function equipmentPanel(parent,style,loadout,upgrades){
     element(button,'small',slot);
     slotItem(button,item?.name,slot);
     const upgrade=upgrades.find(entry=>entry.slot===slot);
-    button.onclick=()=>selectSlot(layout,button,readout,slot+' · '+description+(upgrade?' · Recommended next: '+upgrade.next:''),item?.name);
+    const reason=!item&&slot==='Ammo'?(weaponAmmo(weapon)?' · No compatible ammo tracked':' · Add an owned blessing'):
+      !item&&slot!=='Offhand'?' · No eligible owned item matched':'';
+    button.onclick=()=>selectSlot(layout,button,readout,slot+' · '+description+reason+(upgrade?' · Recommended next: '+upgrade.next:''),item?.name);
     if(item&&(slot==='Weapon'||pick))button.onclick();
   }
 }
@@ -549,6 +553,40 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       return;
     }
 
+    const doom=entry.id==='doom_of_mokhaiotl';
+    const knownTargets=encounterTargets(planner.targetCatalog,entry);
+    const targetKeys=planner.targetKeys??={};
+    const targetKey=row=>row.id+'|'+row.version;
+    let focusedTarget=knownTargets.find(row=>targetKey(row)===targetKeys[entry.id]);
+    const combatStyles=anyStyles.concat(['stab','slash','heavy','air','water','fire','earth']);
+    const available=new Set(combatStyles.filter(style=>buildLoadout(state,entry.id,style)[0].item));
+    let styleChooser,defaultStyle;
+    const budgets=planner.budgets??={};
+    let budget=budgets[entry.id]??false;
+    let deeper=planner.doomDeeper??true;
+    const tier=input(section,'Loadout','select');
+    option(tier,'best','Best owned');
+    option(tier,'budget','Budget owned');
+    tier.value=budget?'budget':'best';
+    tier.onchange=()=>{budget=budgets[entry.id]=tier.value==='budget';drawLoadouts();};
+    if(doom){
+      check(section,'Pack melee and magic switches for deeper delves',deeper,checked=>{
+        deeper=planner.doomDeeper=checked;
+        drawLoadouts();
+      });
+    }
+    if(!entry.rooms&&knownTargets.length>1){
+      const targetPicker=input(section,'Phase / target','select');
+      option(targetPicker,'','Whole encounter');
+      for(const row of knownTargets)option(targetPicker,targetKey(row),[row.name,row.version].filter(Boolean).join(' · '));
+      targetPicker.value=focusedTarget?targetKey(focusedTarget):'';
+      targetPicker.onchange=()=>{
+        targetKeys[entry.id]=targetPicker.value;
+        focusedTarget=knownTargets.find(row=>targetKey(row)===targetPicker.value);
+        if(!doom&&!planner.styles[entry.id])styleChooser.value=preferredTargetStyle(focusedTarget?[focusedTarget]:knownTargets,defaultStyle,available);
+        drawLoadouts();
+      };
+    }
     let refreshRaidNotes;
     if(entry.rooms){
       if(entry.id.startsWith('chambers_of_xeric'))refreshRaidNotes=renderCoxAdvice(section,state,entry,planner);
@@ -570,12 +608,15 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       }
       refreshRaidNotes?.();
     }else{
-      const styleChooser=input(section,'Primary combat style','select');
-      for(const style of anyStyles.concat(['stab','slash','heavy']))option(styleChooser,style,styleNames[style]);
+      styleChooser=input(section,'Primary combat style','select');
+      for(const style of combatStyles)option(styleChooser,style,styleNames[style]);
       const styles=entry.id==='scurrius'?['crush','ranged','magic','slash']:anyStyles;
       const ratbane=entry.id==='scurrius'?styles.find(style=>/^Bone /.test(buildLoadout(state,entry.id,style)[0].item?.name??'')):null;
       const preferred=entry.style==='any'?(ratbane??styles.find(style=>buildLoadout(state,entry.id,style)[0].item)??'crush'):entry.style;
-      styleChooser.value=planner.styles[entry.id]??preferred;
+      defaultStyle=preferred;
+      const recommended=doom||['scurrius','corporeal_beast'].includes(entry.id)?preferred:
+        preferredTargetStyle(focusedTarget?[focusedTarget]:knownTargets,preferred,available);
+      styleChooser.value=planner.styles[entry.id]??recommended;
       styleChooser.onchange=()=>{planner.styles[entry.id]=styleChooser.value;drawLoadouts();};
     }
 
@@ -635,8 +676,9 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
     function drawLoadouts(){
       output.replaceChildren();
       const selected=entry.rooms?.filter(room=>planner.rooms[entry.id].has(room.name))??[];
-      const styles=entry.rooms?[...new Set(selected.flatMap(room=>room.styles))]:
-        [...new Set([planner.styles[entry.id]??section.querySelector('select').value,...(extraStyles[entry.id]??[])])];
+      const styles=doom&&deeper?[...new Set([planner.styles[entry.id]??'ranged','ranged','slash','magic'])]:
+        entry.rooms?[...new Set(selected.flatMap(room=>room.styles))]:
+        [...new Set([styleChooser.value,...(extraStyles[entry.id]??[])])];
       if(entry.rooms&&!selected.length){
         element(output,'p','Select a room to see the switches and packing list.');
         return;
@@ -644,6 +686,34 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       if(selected.length){
         const notes=element(output,'ul','');
         for(const room of selected)element(notes,'li',room.name+' · '+room.tip);
+      }
+      const sourceGroups=entry.rooms?selected.map(room=>({name:room.name,targets:encounterTargets(planner.targetCatalog,entry,room.name),styles:room.styles})):
+        [{name:entry.name,targets:focusedTarget?[focusedTarget]:knownTargets,styles}];
+      const attributesFor=style=>{
+        const relevant=sourceGroups.filter(group=>group.styles.includes(style));
+        if(!relevant.length||relevant.some(group=>!group.targets.length))return [];
+        const targets=relevant.flatMap(group=>group.targets);
+        return (targets[0].attributes??[]).filter(attribute=>targets.every(row=>row.attributes?.includes(attribute)));
+      };
+      const profiles=sourceGroups.filter(group=>group.targets.length);
+      if(profiles.length){
+        const matchups=element(output,'details','');
+        element(matchups,'summary','Target weaknesses and defences');
+        element(matchups,'p','Lower defence bonuses can help accuracy. Use the encounter strategy for protection, immunity and phase changes.');
+        for(const group of profiles){
+          if(entry.rooms)element(matchups,'h4',group.name);
+          const rows=element(matchups,'ul','');
+          for(const row of group.targets){
+            const stats=defenceTypes.filter(([id])=>Number.isFinite(row.defensive[id])).map(([id,name])=>name+' '+row.defensive[id]);
+            if(row.weakness)stats.push(row.weakness.element+' weakness '+row.weakness.severity+'%');
+            if(row.defensive.flat_armour)stats.push('flat armour '+row.defensive.flat_armour);
+            if(row.attributes?.length)stats.push('traits '+row.attributes.join(', '));
+            element(rows,'li',[row.name,row.version,...stats].filter(Boolean).join(' · '));
+          }
+        }
+        if(profiles.length<sourceGroups.length)
+          element(matchups,'p','No exact stat match for '+sourceGroups.filter(group=>!group.targets.length).map(group=>group.name).join(', ')+'. The room’s strategy still applies.');
+        link(matchups,'OSRS Wiki target data',targetSource);
       }
       if(!styles.length)element(output,'p','This room uses its own supplies.');
       if(styles.length){
@@ -653,12 +723,25 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         const selections=planner.keris??={};
         const selectedKey=selections[choiceKey]??keris?.recommended;
         const kerisItem=keris?.options.find(variant=>variant.key===selectedKey);
-        const allLoadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,entry.id,style,planner.preview,kerisItem)]));
+        const allLoadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,entry.id,style,planner.preview,kerisItem,budget,attributesFor(style))]));
         const mainStyle=styles.find(style=>style!=='pickaxe')??styles[0];
-        const planKey=entry.id+'|'+selectedRooms.join('|')+'|'+styles.join('|');
+        const planKey=entry.id+'|'+selectedRooms.join('|')+'|'+styles.join('|')+'|'+tier.value;
         const activeStyles=planner.gearStyle??={};
         const activeStyle=styles.includes(activeStyles[planKey])?activeStyles[planKey]:mainStyle;
         element(output,'h3','Gear to bring');
+        if(budget)element(output,'p','Prefers cheaper tracked gear and ammunition. Your stronger item stays selected when there is no suitable budget replacement.');
+        if(doom){
+          element(output,'p','Use ranged for the main fight. Scorching bow also works against the shield and ranged larvae. If using a Twisted bow, bring Scorching bow as the ranged demonbane switch if owned.');
+          const ranged=allLoadouts.ranged?.[0].item?.name;
+          if(ranged&&!['Scorching bow','Twisted bow'].includes(ranged))
+            element(output,'p','Your main ranged weapon needs a separate demonbane switch for the shield. Keep an appropriate answer for each larva style on deeper delves.');
+          if(deeper){
+            const melee=allLoadouts.slash?.[0].item?.name;
+            const magic=allLoadouts.magic?.[0].item?.name;
+            element(output,'p','Deeper delves · Melee larvae: '+(melee??'add a demonbane melee weapon')+
+              ' · Magic larvae: '+(magic??'add a staff that autocasts Arceuus demonbane')+'. Use Arceuus demonbane spells with the staff.');
+          }
+        }
         if(styles.length>1){
           const stylePicker=input(output,'Show equipment for','select');
           stylePicker.dataset.gearStyle='true';
@@ -671,16 +754,18 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
           };
         }
         const chosenWeapon=allLoadouts[activeStyle][0].item;
-        const suggestions=weaponSuggestions(state,entry.id,activeStyle,chosenWeapon);
-        if(chosenWeapon)element(output,'p','Recommended from your gear: '+chosenWeapon.name+(chosenWeapon.confirmed?'':' · Check bank'));
+        const suggestions=weaponSuggestions(state,entry.id,activeStyle,chosenWeapon,attributesFor(activeStyle));
+        if(chosenWeapon)element(output,'p',(budget?'Budget pick from your gear: ':'Recommended from your gear: ')+chosenWeapon.name+(chosenWeapon.confirmed?'':' · Check bank'));
         else element(output,'p','No matching item is tracked for this style. Use a suitable item you have or try another style.');
         if(suggestions.reference&&suggestions.reference!==chosenWeapon?.name){
           element(output,'p','Upgrade to compare: '+suggestions.reference+'.');
         }
         if(suggestions.alternatives.length)element(output,'p','Other owned options: '+suggestions.alternatives.join(', ')+'.');
         if(suggestions.budget)element(output,'p','Lower-level option: '+suggestions.budget.name+' ('+suggestions.budget.level+' '+suggestions.budget.skill+').');
-        const upgrades=gearProgression(entry.id,activeStyle,allLoadouts[activeStyle]);
+        const upgrades=gearProgression(entry.id,activeStyle,allLoadouts[activeStyle],attributesFor(activeStyle));
         equipmentPanel(output,activeStyle,allLoadouts[activeStyle],upgrades);
+        if(weaponAmmo(chosenWeapon?.name,entry.id,state.levels,budget)&&!allLoadouts[activeStyle].some(({slot})=>slot==='Ammo'))
+          element(output,'p','Add compatible arrows or bolts in Equipment, or import your bank to fill the ammo slot.');
         if(upgrades.length){
           const upgradePanel=element(output,'details','');
           element(upgradePanel,'summary','Recommended gear progression');
@@ -707,7 +792,7 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
             if(kerisItem.needsSocket)element(panel,'small','Fit '+kerisItem.jewel+' before the trip. Plan one fitted jewel per partisan.');
           }
         }
-        const effects=matchupEffects(entry.id,allLoadouts[activeStyle],kerisItem,selectedRooms);
+        const effects=matchupEffects(entry.id,allLoadouts[activeStyle],kerisItem,selectedRooms,attributesFor(activeStyle));
         if(effects.length){
           element(output,'h3','Matchup bonuses');
           const list=element(output,'ul','');
@@ -741,4 +826,8 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
   };
   query.oninput=()=>{planner.search=query.value;options();};
   options();
+  if(!planner.targetCatalog)loadTargetCatalog().then(catalog=>{
+    planner.targetCatalog=catalog;
+    if(section.isConnected&&!section.contains(document.activeElement)) options();
+  }).catch(()=>{});
 }

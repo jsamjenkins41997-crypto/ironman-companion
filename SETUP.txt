@@ -31,6 +31,10 @@ To import the bank, install Bank Memory from RuneLite's Plugin Hub and open the 
 
 The Data Export plugin is another option. In its RuneLite settings, enable Include bank and Include export button, then open the in-game bank. In the Data Export sidebar, click Export on the Bank card and paste the copied JSON. You can also enable Include download button and Download as JSON or Download as CSV, and select the downloaded Bank file in Equipment. Choose Bank for a bank snapshot, since Data Export's item rows do not encode which container they came from.
 
+In Bosses & Raids, Best owned uses the preferred matching gear. Budget owned prioritizes cheaper compatible alternatives already tracked and keeps existing gear when there is no suitable substitution. A ranged weapon that fires arrows or bolts gets compatible stocked ammunition. A weapon that leaves that slot free gets the highest-prayer owned blessing. Add missing ammo or blessings manually or import them from the bank. The planner uses published OSRS Wiki DPS Calculator target data for matched bosses and rooms, including ranged defence categories, elements, and monster attributes. The encounter rules still set tactics for protection, phases and room roles. Automatic DPS optimisation and complete manual validation for every phase remain open.
+
+For Doom, Scorching bow covers the main ranged role unless a Twisted bow is owned. Keep Scorching bow as a switch with Twisted bow. The deeper-delve option packs melee and magic demonbane weapons as one-item switches. Budget can use Darklight and an eligible Slayer's staff if owned, plus more economical arrows, while retaining the main demonbane bow if available.
+
 Current progression focus
 Validate and tune TheHardDong’s live recommendations before expanding to general account onboarding. The Dashboard equipment readiness panel checks crafted upgrade materials and levels. Track demon tears in Supplies to evaluate Confliction gauntlets.
 

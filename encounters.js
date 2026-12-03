@@ -1,5 +1,5 @@
 // Style suggestions are practical starting points. Each entry links to its encounter guide.
-export const styleNames={stab:'Stab melee',slash:'Slash melee',crush:'Crush melee',ranged:'Ranged',heavy:'Crossbow ranged',magic:'Magic',fire:'Fire spells',earth:'Earth spells',freeze:'Ancient Magicks freezes',pickaxe:'Pickaxe'};
+export const styleNames={stab:'Stab melee',slash:'Slash melee',crush:'Crush melee',ranged:'Ranged',heavy:'Crossbow ranged',magic:'Magic',air:'Air spells',water:'Water spells',fire:'Fire spells',earth:'Earth spells',freeze:'Ancient Magicks freezes',pickaxe:'Pickaxe'};
 const rooms = entries=>entries.map(([name,styles,tip])=>({name,styles:styles.split(' ').filter(Boolean),tip}));
 const chambers=rooms([
  ['Great Olm','slash magic ranged','Bring melee and magic for the hands and ranged for the head. Confirm your team role.'],
@@ -44,7 +44,8 @@ const byStyle={
  crush:'amoxliatl araxxor calvarion cerberus kalphite_queen mad_angel maggot_king nightmare phosanis_nightmare sarachnis spindel the_hueycoatl venenatis vetion',
  ranged:'alchemical_hydra callisto chaos_elemental chaos_fanatic commander_zilyana dagannoth_prime doom_of_mokhaiotl general_graardor kreearra kril_tsutsaroth phantom_muspah sol_heredit the_leviathan tzkal_zuk tztok_jad',
  heavy:'king_black_dragon nex vorkath',
- magic:'artio barrows_chests crazy_archaeologist dagannoth_rex deranged_archaeologist kraken scorpia the_whisperer zulrah',
+ magic:'artio crazy_archaeologist dagannoth_rex deranged_archaeologist kraken scorpia the_whisperer zulrah',
+ air:'barrows_chests',
  inside:'tempoross the_gauntlet the_corrupted_gauntlet wintertodt zalcano',
  any:'brutus bryophyta mimic obor scurrius'
 };
@@ -54,7 +55,7 @@ const tips={
  abyssal_sire:'Bring a shadow spell for the respiratory systems.',alchemical_hydra:'Lead Hydra through the vents and bring Slayer protection.',
  amoxliatl:'Fast multi-hit crush is useful against its low flat armour.',bryophyta:'Bring an axe or secateurs for growthlings.',
  corporeal_beast:'Use a Corporeal Beast-appropriate spear. Most weapons deal reduced damage.',
- barrows_chests:'Bring a switch for Ahrim and restore prayer between fights.',
+ barrows_chests:'Use Wind spells for the brothers’ air weakness. Bring a ranged switch for Ahrim and restore prayer between fights.',
  artio:'Bring a freeze option and limit Wilderness risk.',scorpia:'Bring a freeze option and limit Wilderness risk.',
  duke_sucellus:'Make the poison needed to start the encounter.',grotesque_guardians:'Bring a ranged switch for Dawn.',
  hespori:'Bring a fast switch for the flowers.',kalphite_queen:'Bring a ranged or magic switch for the second form.',
@@ -82,7 +83,7 @@ export function bossDirectory(kc={}){
  return list.sort((a,b)=>a.name.localeCompare(b.name));
 }
 export function guideUrl(entry){
- const pages={scurrius:'Scurrius/Strategies',tzkal_zuk:'Inferno/Strategies',tztok_jad:'TzHaar_Fight_Cave/Strategies',sol_heredit:'Fortis_Colosseum/Strategies'};
+ const pages={scurrius:'Scurrius/Strategies',tzkal_zuk:'Inferno/Strategies',tztok_jad:'TzHaar_Fight_Cave/Strategies',sol_heredit:'Fortis_Colosseum/Strategies',doom_of_mokhaiotl:'Doom_of_Mokhaiotl/Strategies'};
  const page=entry.source??pages[entry.id];
  return page?'https://oldschool.runescape.wiki/w/'+page:'https://oldschool.runescape.wiki/w/Special:Search?search='+encodeURIComponent(entry.name+' strategy');
 }

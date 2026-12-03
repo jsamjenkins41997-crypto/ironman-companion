@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bossDirectory, learningDifficulty } from '../encounters.js';
 import { applyConfirmedAccountGear, buildLoadout, inventoryPlan, kerisPlan, loggedGear, matchupEffects, inventorySlots, tripInventory, parseTempleLog, percentageChange, skillProgress, weaponSuggestions, xpAtLevel } from '../loadouts.js';
+import { encounterTargets, preferredTargetStyle } from '../target-matchups.js';
 
 test('directory includes all current raids, room switches and newly tracked boss ids',()=>{
   const entries=bossDirectory({unknown_boss:12});
@@ -13,6 +14,77 @@ test('directory includes all current raids, room switches and newly tracked boss
 });
 
 const account={rsn:'TestIron',levels:{Attack:55,Strength:55,Magic:60,Ranged:60,Defence:40},owned:['Rune mace','Rune defender','Shortbow'],supplies:{Sharks:0,Karambwans:20}};
+
+const lateStats={Attack:85,Strength:95,Defence:87,Magic:94,Ranged:99,Agility:78,Prayer:78,Hitpoints:99,Slayer:88};
+const bySlot=loadout=>Object.fromEntries(loadout.map(({slot,item})=>[slot,item?.name]));
+const makeBank=names=>({items:names.map((name,index)=>({id:index+1,name,quantity:1}))});
+
+test('bank gear fills ranged and magic slots and selects the highest owned blessing without external ammo',()=>{
+  const bank=makeBank(["Bow of Faerdhinen (c)",'Crystal helm','Crystal body','Crystal legs',"Rada's blessing 4",
+    'Holy blessing','Ancient d’hide boots','Archers ring (i)','Blue Moon helm (used)','Blue Moon chestplate',
+    'Blue Moon tassets','Eternal boots','Seers ring (i)','Bandos godsword']);
+  const state={levels:lateStats,bank,owned:['Trident of the seas']};
+  const bow=bySlot(buildLoadout(state,'tzkal_zuk','ranged'));
+  assert.equal(bow.Weapon,'Corrupted Bowfa');
+  assert.equal(bow.Head,'Crystal helm');
+  assert.equal(bow.Body,'Crystal body');
+  assert.equal(bow.Legs,'Crystal legs');
+  assert.equal(bow.Feet,'Ancient d’hide boots');
+  assert.equal(bow.Ring,'Archers ring (i)');
+  assert.equal(bow.Ammo,"Rada's blessing 4");
+  const magic=bySlot(buildLoadout(state,'zulrah','magic'));
+  assert.equal(magic.Head,'Blue Moon helm');
+  assert.equal(magic.Body,'Blue Moon chestplate');
+  assert.equal(magic.Legs,'Blue Moon tassets');
+  assert.equal(magic.Feet,'Eternal boots');
+  assert.equal(magic.Ring,'Seers ring (i)');
+  assert.equal(magic.Ammo,"Rada's blessing 4");
+});
+
+test('external ammo obeys bow and bolt limits and never picks a blessing in its place',()=>{
+  const state={levels:lateStats,owned:['Bone shortbow','Rune crossbow','Holy blessing'],
+    bank:makeBank(['Dragon arrows','Amethyst arrows','Dragon bolts','Ruby bolts (e)'])};
+  assert.equal(bySlot(buildLoadout(state,'scurrius','ranged')).Ammo,'Amethyst arrow');
+  assert.equal(bySlot(buildLoadout(state,'vorkath','heavy')).Ammo,'Ruby bolts (e)');
+  assert.equal(bySlot(buildLoadout({...state,bank:undefined},'vorkath','heavy')).Ammo,undefined);
+  assert.equal(bySlot(buildLoadout({...state,owned:['Toxic blowpipe','Holy blessing']},'zulrah','ranged')).Ammo,'Holy blessing');
+});
+
+test('Doom uses Scorching bow over Bowfa with demonbane switches and distinct budget choices',()=>{
+  const state={levels:lateStats,owned:['Corrupted Bowfa','Scorching bow','Emberlight','Purging staff','Darklight',
+    'Slayer’s staff','Elite Void ranged','Lightbearer','Crystal helm','Crystal body','Crystal legs'],
+    bank:makeBank(['Amethyst arrow','Dragon arrow','Seeking dragon arrow'])};
+  const encounter={id:'doom_of_mokhaiotl',kind:'Boss'};
+  const styles=['ranged','slash','magic'];
+  const loadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,encounter.id,style)]));
+  assert.equal(bySlot(loadouts.ranged).Weapon,'Scorching bow');
+  assert.equal(bySlot(loadouts.ranged).Head,'Void ranger helm');
+  assert.equal(bySlot(loadouts.ranged).Body,'Elite void top');
+  assert.equal(bySlot(loadouts.ranged).Ring,'Lightbearer');
+  assert.equal(bySlot(loadouts.ranged).Ammo,'Seeking dragon arrow');
+  assert.equal(bySlot(loadouts.slash).Weapon,'Emberlight');
+  assert.equal(bySlot(loadouts.magic).Weapon,'Purging staff');
+  assert.equal(bySlot(buildLoadout(state,encounter.id,'slash',false,null,true)).Weapon,'Darklight');
+  assert.equal(bySlot(buildLoadout(state,encounter.id,'magic',false,null,true)).Weapon,'Slayer’s staff');
+  const packed=tripInventory(state,{styles,loadouts,primary:'ranged',encounter});
+  assert.deepEqual(packed.filter(item=>item.kind==='Switch').map(item=>item.name),['Emberlight','Purging staff']);
+  assert.equal(bySlot(buildLoadout({...state,owned:[...state.owned,'Twisted bow']},encounter.id,'ranged')).Weapon,'Twisted bow');
+  assert.equal(bySlot(buildLoadout({...state,owned:['Trident of the seas']},encounter.id,'magic')).Weapon,undefined);
+});
+
+test('target data adjusts compatible styles and gear without overruling encounter-specific mechanics',()=>{
+  const air={name:'Ahrim the Blighted',defensive:{magic:40},attributes:[],weakness:{element:'air',severity:50}};
+  const giant={defensive:{crush:0,stab:100,slash:40},attributes:[]};
+  const catalog=new Map([['ahrimtheblighted',[air]]]);
+  assert.deepEqual(encounterTargets(catalog,{id:'barrows_chests'}),[air]);
+  assert.equal(preferredTargetStyle([air],'magic',new Set(['air','magic'])),'air');
+  assert.equal(preferredTargetStyle([giant],'slash',new Set(['crush','slash'])),'crush');
+  assert.equal(preferredTargetStyle([{...giant,attributes:['demon']}],'slash',new Set(['crush','slash'])),'slash');
+  const state={levels:lateStats,owned:['Abyssal whip','Emberlight','Amulet of fury','Salve amulet(ei)']};
+  assert.equal(bySlot(buildLoadout(state,'a_demon','slash',false,null,false,['demon'])).Weapon,'Emberlight');
+  assert.equal(bySlot(buildLoadout(state,'barrows_chests','slash')).Neck,'Amulet of fury');
+  assert.equal(bySlot(buildLoadout(state,'an_undead_boss','slash',false,null,false,['undead'])).Neck,'Salve amulet(ei)');
+});
 
 test('TempleOSRS unlocks stay separate from held items until confirmed',()=>{
   const payload={data:{player:'TestIron',items:[{id:1,name:'Bone mace',count:1},{id:2,name:'Toxic blowpipe',count:0},{id:3,name:'Abyssal whip',count:1}]}};
