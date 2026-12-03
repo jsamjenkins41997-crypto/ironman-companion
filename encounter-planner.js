@@ -1,6 +1,7 @@
 import { bossDirectory, extraStyles, guideUrl, learningDifficulty, styleNames } from './encounters.js';
 import { buildLoadout, gearKey, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponSuggestions } from './loadouts.js';
 import { bankItems, equipmentOwned, equipmentSource, loadItemCatalog, parseBankExport, searchItems } from './item-catalog.js';
+import { itemIllustration, paintItem } from './item-art.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -204,10 +205,20 @@ function gearGlyph(slot,name=''){
   return variants.find(([pattern])=>pattern.test(name))?.[1]??glyphBySlot[slot]??'bag';
 }
 
-function slotIcon(parent,glyph,tone){
+function slotIcon(parent,slot,name,tone){
+  const illustration=itemIllustration(name,slot);
+  if(illustration){
+    const canvas=document.createElement('canvas');
+    if(paintItem(canvas,illustration)){
+      canvas.className='item-illustration';
+      canvas.setAttribute('aria-hidden','true');
+      parent.append(canvas);
+      return;
+    }
+  }
   const icon=element(parent,'span','');
   icon.className='item-glyph';
-  icon.dataset.glyph=glyph;
+  icon.dataset.glyph=slot==='Tool'?'pick':gearGlyph(slot,name);
   icon.dataset.tone=tone;
   icon.setAttribute('aria-hidden','true');
 }
@@ -245,7 +256,7 @@ function equipmentPanel(parent,style,loadout,upgrades){
     button.style.gridRow=row;
     button.setAttribute('aria-label',slot+': '+description);
     button.setAttribute('aria-pressed','false');
-    slotIcon(button,pick?'pick':gearGlyph(slot,item?.name),item?'gear':'empty');
+    slotIcon(button,slot,item?.name,item?'gear':'empty');
     element(button,'small',slot);
     const upgrade=upgrades.find(entry=>entry.slot===slot);
     button.onclick=()=>selectSlot(layout,button,readout,slot+' · '+description+(upgrade?' · Recommended next: '+upgrade.next:''));
@@ -253,7 +264,7 @@ function equipmentPanel(parent,style,loadout,upgrades){
   }
 }
 
-function packingPanel(parent,items,quantities){
+function packingPanel(parent,items,quantities,loadouts){
   const panel=element(parent,'div','');
   panel.className='slot-panel';
   element(panel,'div','Inventory').className='slot-title';
@@ -264,6 +275,8 @@ function packingPanel(parent,items,quantities){
   preview.className='bag-grid';
   preview.setAttribute('aria-label','28 inventory slots');
   const readout=slotReadout(panel,'Tap a packed slot to inspect it.');
+  const equippedSlots=new Map(Object.values(loadouts).flatMap(loadout=>loadout
+    .filter(({item})=>item).map(({slot,item})=>[item.name,slot])));
   function draw(){
     preview.replaceChildren();
     const {slots,total,extra}=inventorySlots(items,quantities);
@@ -280,7 +293,7 @@ function packingPanel(parent,items,quantities){
       button.type='button';
       button.setAttribute('aria-label','Inspect '+item.name+' in slot '+(i+1));
       button.setAttribute('aria-pressed','false');
-      slotIcon(button,gearGlyph('',item.name),item.kind==='Switch'?'gear':item.kind==='Exit'?'exit':'supply');
+      slotIcon(button,equippedSlots.get(item.name),item.name,item.kind==='Switch'?'gear':item.kind==='Exit'?'exit':'supply');
       button.onclick=()=>selectSlot(preview,button,readout,item.name+' · '+item.kind);
     }
   }
@@ -712,7 +725,7 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         element(output,'p','Starts with your '+styleNames[mainStyle].toLowerCase()+' setup equipped. Switches and suggested supplies use bag slots.');
         const packingData=planner.quantities??={};
         const quantities=packingData[planKey]??={};
-        packingPanel(output,tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry}),quantities);
+        packingPanel(output,tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry}),quantities,allLoadouts);
         element(output,'h3','Inventory checklist');
         const bag=inventoryPlan(state,entry.id,styles,selectedRooms);
         const packed=planner.packed[entry.id]??=new Set();

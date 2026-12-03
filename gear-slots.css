@@ -1,4 +1,4 @@
-/* Original silhouettes and shared equipment/packing panel styling. */
+/* Shared equipment and packing panel styling. */
 .slot-panel {
   max-width: 365px;
   padding: 8px;
@@ -57,6 +57,12 @@
 .slot-readout, .slot-capacity {margin: 7px 5px 2px; color: #f1e3cd; min-height: 1.4em}
 .slot-capacity {font-size: .85rem}
 .over-capacity {color: #f7ac91}
+.item-illustration {
+  display: block;
+  width: 36px;
+  height: 32px;
+  pointer-events: none;
+}
 .item-glyph {
   display: block;
   width: 24px;
