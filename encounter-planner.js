@@ -1,6 +1,146 @@
 import { bossDirectory, extraStyles, guideUrl, styleNames } from './encounters.js';
 import { buildLoadout, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseTempleLog, percentageChange, templeUrl, tripInventory } from './loadouts.js';
 
+import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
+
+function labelledSelect(parent,label,entries,value,handler){
+  const control=input(parent,label,'select');
+  for(const [key,name] of entries)option(control,key,name);
+  control.value=value;
+  control.onchange=()=>handler(control.value);
+  return control;
+}
+
+function bullets(parent,items){
+  const list=element(parent,'ul','');
+  for(const item of items)element(list,'li',item);
+}
+
+function renderCoxAdvice(parent,state,entry,planner){
+  const details=element(parent,'details','');
+  details.open=true;
+  element(details,'summary','Scout a CoX layout');
+  const challenge=entry.id==='chambers_of_xeric_challenge_mode';
+  const preferences=planner.cox??={comfort:'learn',team:'solo'};
+  if(!challenge){
+    labelledSelect(details,'Party',['solo','team'].map(key=>[key,key==='solo'?'Solo':'Team']),preferences.team,value=>{
+      preferences.team=value;
+      refresh();
+    });
+    labelledSelect(details,'Run goal',[['learn','First clears and supplies'],['repeat','Repeat clears']],preferences.comfort,value=>{
+      preferences.comfort=value;
+      refresh();
+    });
+  }
+  const body=element(details,'div','');
+  function refresh(){
+    const chosen=[...(planner.rooms[entry.id]??[])];
+    const advice=coxScout({
+      comfort:preferences.comfort,team:preferences.team,roomNames:chosen,challenge,
+      hasCrush:!!buildLoadout(state,entry.id,'crush')[0].item,
+      hasStab:!!buildLoadout(state,entry.id,'stab')[0].item,
+      canMakeOverload:(state.levels?.Herblore??0)>=90
+    });
+    body.replaceChildren();
+    element(body,'h3',advice.mode);
+    element(body,'p','CoX uses party scaling instead of invocation levels. '+advice.note);
+    if(!challenge){
+      for(const [label,rooms] of [['Look for',advice.lookFor],['Rescout or learn later',advice.skip]]){
+        element(body,'h4',label);
+        bullets(body,Object.entries(rooms).map(([name,hint])=>name+' · '+hint));
+      }
+      if(advice.selectedRisk.length)element(body,'p','In your scout: '+advice.selectedRisk.join(', ')+'. Allow time to practise or rescout.');
+    }
+    element(body,'p',advice.supply);
+  }
+  refresh();
+  return refresh;
+}
+
+function renderToaAdvice(parent,state,entry,planner){
+  const details=element(parent,'details','');
+  details.open=true;
+  element(details,'summary','Invocation planner');
+  const settings=planner.toa??={comfort:'auto',ids:null,preset:null};
+  const normalKc=Math.max(0,state.kc?.tombs_of_amascut??0);
+  const expertKc=Math.max(0,state.kc?.tombs_of_amascut_expert??0);
+  const ready=['stab','ranged','magic'].every(style=>buildLoadout(state,entry.id,style)[0].item);
+  const recommend=()=>recommendToa({kc:Math.max(normalKc,expertKc),ready,comfort:settings.comfort});
+  const getPreset=id=>toaPresets.find(preset=>preset.id===id);
+  function load(id){
+    const preset=getPreset(id);
+    settings.preset=id;
+    settings.ids=[...preset.ids];
+  }
+  if(!settings.ids)load(recommend());
+  labelledSelect(details,'Raid experience',[
+    ['auto','Use tracked completions'],['first','Learning the rooms'],['entry','Comfortable in entry mode'],
+    ['normal','Comfortable at 150'],['expert','Ready to try 300'],['insanity','Practised Insanity']
+  ],settings.comfort,value=>{
+    settings.comfort=value;
+    load(recommend());
+    refresh();
+  });
+  element(details,'small','Tracked clears · ToA: '+normalKc.toLocaleString()+' · Expert: '+expertKc.toLocaleString()+'. '+(ready?'Your tracked gear covers all three styles.':'Track a usable stab, ranged, and magic weapon before pushing raid level.'));
+  const selector=labelledSelect(details,'Invocation preset',[['custom','Custom'],...toaPresets.map(preset=>[
+    preset.id,raidLevel(preset.ids)+' · '+preset.name
+  ])],settings.preset,value=>{
+    if(value==='custom')settings.preset=value;else load(value);
+    refresh();
+  });
+  const headline=element(details,'h3','');
+  const note=element(details,'p','');
+  const summary=element(details,'p','');
+  summary.setAttribute('role','status');
+  const edit=element(details,'details','');
+  element(edit,'summary','Edit invocations');
+  const toggles=new Map();
+  let group=null;
+  let category;
+  for(const invocation of invocations){
+    if(invocation.category!==category){
+      category=invocation.category;
+      group=element(edit,'fieldset','');
+      element(group,'legend',category);
+    }
+    const label=element(group,'label','');
+    label.className='check-row';
+    const toggle=element(label,'input','');
+    toggle.type='checkbox';
+    element(label,'span',invocation.name+' (+'+invocation.points+')');
+    element(group,'small',invocation.hint);
+    toggles.set(invocation.id,toggle);
+    toggle.onchange=()=>{
+      settings.ids=setInvocation(settings.ids,invocation.id,toggle.checked);
+      settings.preset='custom';
+      refresh();
+    };
+  }
+  function refresh(){
+    const level=raidLevel(settings.ids);
+    const suggested=getPreset(recommend());
+    headline.textContent='Raid level '+level+' · '+raidTier(level);
+    selector.value=settings.preset;
+    for(const [id,toggle] of toggles)toggle.checked=settings.ids.includes(id);
+    note.textContent=(getPreset(settings.preset)?.note??'Custom invocation set.')+' Recommended starting point: '+raidLevel(suggested.ids)+' · '+suggested.name+'.';
+    const active=invocations.filter(invocation=>settings.ids.includes(invocation.id));
+    summary.textContent=active.length?'Enable in game: '+active.map(invocation=>invocation.name+' (+'+invocation.points+')').join(', ')+'.':'Leave all invocations off in game.';
+  }
+  refresh();
+}
+function otherRaidAdvice(parent,entry,kc){
+ const details=element(parent,'details','');
+ element(details,'summary','Suggested raid mode and route');
+ if(entry.id.startsWith('theatre_of_blood')){
+   element(details,'p',entry.id.endsWith('hard_mode')
+     ?'Practise regular clears with your team before attempting Hard Mode. Confirm freezer and Nylocas roles.'
+     :kc?'Use Regular with a learner-friendly team if your Entry clears are consistent. Learn the fixed room order and role calls.'
+       :'Try Entry Mode to practise the fixed room order and Verzik before a Regular raid.');
+ }else{
+   element(details,'p','Start with Archive Guardian and end with Ocellus. Choose one branch encounter at each middle junction. For learner trips, pick the branch your group already knows and check that everyone has its required style switches.');
+ }
+}
+
 const anyStyles=['crush','ranged','magic'];
 function element(parent,tag,text){
   const item=document.createElement(tag);
@@ -172,16 +312,26 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       return;
     }
 
+    let refreshRaidNotes;
     if(entry.rooms){
+      if(entry.id.startsWith('chambers_of_xeric'))refreshRaidNotes=renderCoxAdvice(section,state,entry,planner);
+      else if(entry.id.startsWith('tombs_of_amascut'))renderToaAdvice(section,state,entry,planner);
+      else otherRaidAdvice(section,entry,kc);
       const roomGroup=element(section,'fieldset','');
       element(roomGroup,'legend','Select rooms for your trip');
       const roomList=element(roomGroup,'div','');
       roomList.className='planner-room-list';
-      const chosen=planner.rooms[entry.id]??=new Set([entry.rooms[0].name]);
-      for(const room of entry.rooms)check(roomList,room.name,chosen.has(room.name),checked=>{
-        if(checked)chosen.add(room.name);else chosen.delete(room.name);
-        drawLoadouts();
-      });
+      const fixedRoute=entry.id==='chambers_of_xeric_challenge_mode';
+      const chosen=planner.rooms[entry.id]??=new Set(fixedRoute?entry.rooms.map(room=>room.name):[entry.rooms[0].name]);
+      for(const room of entry.rooms){
+        if(fixedRoute)element(roomList,'span',room.name);
+        else check(roomList,room.name,chosen.has(room.name),checked=>{
+          if(checked)chosen.add(room.name);else chosen.delete(room.name);
+          refreshRaidNotes?.();
+          drawLoadouts();
+        });
+      }
+      refreshRaidNotes?.();
     }else{
       const styleChooser=input(section,'Primary combat style','select');
       for(const style of anyStyles.concat(['stab','slash','heavy']))option(styleChooser,style,styleNames[style]);
