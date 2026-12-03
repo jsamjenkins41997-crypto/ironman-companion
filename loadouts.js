@@ -37,7 +37,8 @@ const special = {
   commander_zilyana:{ranged:[['Twisted bow',85]]},phantom_muspah:{ranged:[['Twisted bow',85]]},
   yama:{slash:[['Emberlight',77],['Arclight',75]],magic:[['Purging staff',77]]},
   skotizo:{slash:[['Emberlight',77],['Arclight',75]]},
-  maggot_king:{crush:[['Scythe of vitur',80]]}
+  maggot_king:{crush:[['Scythe of vitur',80]]},
+  kril_tsutsaroth:{ranged:[['Scorching bow',77]],slash:[['Emberlight',77],['Arclight',75]]}
 };
 const normalise = name => String(name).toLowerCase().replace(/[’‘']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const gearKey = name => ({'corrupted bow of faerdhinen':'corrupted bowfa','avernic defender l':'avernic defender'}[normalise(name)]??normalise(name));
@@ -209,4 +210,86 @@ export function inventoryPlan(state, id, styles, roomNames=[]) {
   if(/chambers_of_xeric|commander_zilyana/.test(id))prep.add('Stamina or another run-energy plan');
   if(protection[id])prep.add(protection[id]);
   return {rows,prep:[...prep]};
+}
+
+export function matchupEffects(id,loadout,kerisItem,roomNames=[]) {
+  const weapon=loadout.find(entry=>entry.slot==='Weapon')?.item?.name??'';
+  const items=new Set(loadout.map(entry=>entry.item?.name));
+  const effects=[];
+  if(id==='scurrius'&&['Bone mace','Bone shortbow','Bone staff'].includes(weapon)){
+    effects.push('Ratbane adds 10 to max hit against rats and removes the usual attack delay when hitting Scurrius’s summoned giant rats.');
+  }
+  if(/bowfa|faerdhinen/i.test(weapon)){
+    const bonuses=[['Crystal helm',5,2.5],['Crystal body',15,7.5],['Crystal legs',10,5]];
+    const [accuracy,damage]=bonuses.filter(([name])=>items.has(name))
+      .reduce(([a,d],[,x,y])=>[a+x,d+y],[0,0]);
+    if(accuracy) effects.push('The crystal pieces in this setup give the bow +'+accuracy+'% accuracy and +'+damage+'% damage.');
+  }
+  if(['vorkath','king_black_dragon','alchemical_hydra'].includes(id)&&/dragon hunter/i.test(weapon)){
+    effects.push('Dragonbane boosts damage and accuracy against this draconic target.');
+  }
+  if(['kril_tsutsaroth','skotizo','yama'].includes(id)&&/emberlight|arclight|scorching bow/i.test(weapon)){
+    effects.push('Demonbane boosts damage and accuracy against susceptible demons here.');
+  }
+  if(kerisItem && (id==='kalphite_queen'||roomNames.includes('Kephri'))){
+    if(kerisItem.key==='amascut'){
+      effects.push('Amascut’s higher raid stats come with reduced Kalphite and Scabarite bonus damage. Compare it at your raid level.');
+    }else{
+      effects.push('Keris gives +33% damage against Kalphites and Scabarites, with a rare triple-damage hit.');
+      if(kerisItem.key==='breach') effects.push('Breach of the Scarab also gives +33% accuracy against Kalphites and Scabarites.');
+    }
+  }
+  return effects;
+}
+
+// Quantities are suggested items to pack; tracked bank stock is shown separately.
+export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter}) {
+  const items=new Map();
+  const add=(name,quantity=1,kind='Supply')=>{
+    if (quantity>0 && !items.has(name)) items.set(name,{name,quantity,kind});
+  };
+  const bank=state.supplies??{};
+  const supply=(names,quantity)=>{
+    const name=names.find(item=>bank[item]>0)??names[0];
+    const stock=bank[name];
+    if (stock===undefined) add(name,quantity,'Check bank');
+    else if (stock>0) add(name,Math.min(quantity,stock));
+  };
+  const worn=new Set((loadouts[primary]??[]).map(slot=>slot.item?.name));
+  for(const style of styles){
+    if(style===primary)continue;
+    for(const {item} of loadouts[style]){
+      if(item&&!worn.has(item.name))add(item.name,1,item.confirmed?'Switch':'Check bank');
+    }
+  }
+  if(kerisItem) add(kerisItem.name,1,'Switch');
+  if(styles.includes('pickaxe')&&!loadouts.pickaxe?.[0]?.item)add('Pickaxe or room spawn',1,'Check room');
+  supply(['Sharks','Karambwans','Food'],styles.length>2?4:8);
+  supply(['Super restore(4)','Prayer potion(4)'],4);
+  if(encounter.kind==='Raid'||['tzkal_zuk','sol_heredit'].includes(encounter.id)) supply(['Saradomin brew(4)'],3);
+  if(styles.some(style=>melee.has(style))){
+    if(bank['Super combat(4)']>0)supply(['Super combat(4)'],1);
+    else {supply(['Super attack(4)'],1);supply(['Super strength(4)'],1);}
+  }
+  if(styles.includes('ranged')||styles.includes('heavy')){
+    supply(['Ranging potion(4)'],1);
+    const rangedWeapons=styles.filter(style=>style==='ranged'||style==='heavy').map(style=>loadouts[style][0]?.item?.name??'');
+    if(rangedWeapons.some(name=>!/bowfa|faerdhinen/i.test(name)))add('Ammo or charges',1,'Check weapon');
+  }
+  if(styles.some(style=>spellStyle.has(style)))add('Rune pouch or spell runes');
+  if(encounter.id.startsWith('chambers_of_xeric'))supply(['Stamina(4)'],1);
+  add('Teleport out',1,'Exit');
+  return [...items.values()];
+}
+
+export function inventorySlots(items,quantities={}) {
+  const packed=[];
+  let total=0;
+  for(const item of items){
+    const count=quantities[item.name]??item.quantity;
+    const actual=Number.isInteger(count)?Math.max(0,Math.min(28,count)):0;
+    total+=actual;
+    for(let i=0;i<actual&&packed.length<28;i++)packed.push(item);
+  }
+  return {slots:packed,total,extra:Math.max(0,total-28)};
 }

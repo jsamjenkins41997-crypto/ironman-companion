@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bossDirectory } from '../encounters.js';
-import { applyConfirmedAccountGear, buildLoadout, inventoryPlan, kerisPlan, loggedGear, parseTempleLog, percentageChange, skillProgress, xpAtLevel } from '../loadouts.js';
+import { applyConfirmedAccountGear, buildLoadout, inventoryPlan, kerisPlan, loggedGear, matchupEffects, inventorySlots, tripInventory, parseTempleLog, percentageChange, skillProgress, xpAtLevel } from '../loadouts.js';
 
 test('directory includes all current raids, room switches and newly tracked boss ids',()=>{
   const entries=bossDirectory({unknown_boss:12});
@@ -71,4 +71,34 @@ test('TheHardDong confirmed inventory update runs once and leaves other accounts
   assert.equal(applyConfirmedAccountGear(state),false);
   assert.equal(state.owned.includes('Keris partisan'),false);
   assert.equal(applyConfirmedAccountGear({rsn:'Other',owned:[]}),false);
+});
+
+test('matchup effects apply only in context and account for fitted armour',()=>{
+  const bone=[{slot:'Weapon',item:{name:'Bone mace',confirmed:true}}];
+  assert.match(matchupEffects('scurrius',bone)[0],/adds 10/);
+  assert.deepEqual(matchupEffects('obor',bone),[]);
+  const bow=[{slot:'Weapon',item:{name:'Corrupted Bowfa'}},{slot:'Body',item:{name:'Crystal body'}},{slot:'Legs',item:{name:'Crystal legs'}}];
+  assert.match(matchupEffects('tzkal_zuk',bow)[0],/\+25% accuracy and \+12\.5% damage/);
+  const breach={key:'breach'};
+  assert.equal(matchupEffects('tombs_of_amascut',[],breach,['Kephri']).length,2);
+  assert.deepEqual(matchupEffects('tombs_of_amascut',[],breach,['Wardens']),[]);
+  assert.match(matchupEffects('tombs_of_amascut',[],{key:'amascut'},['Kephri'])[0],/reduced/);
+});
+
+test('trip preview excludes worn gear, counts nonstackable supplies, and flags overflow',()=>{
+  const main=[{slot:'Weapon',item:{name:'Rune mace',confirmed:true}},{slot:'Cape',item:{name:'Fire cape',confirmed:true}}];
+  const range=[{slot:'Weapon',item:{name:'Shortbow',confirmed:true}},{slot:'Cape',item:{name:'Fire cape',confirmed:true}}];
+  const bag=tripInventory(account,{
+    styles:['crush','ranged'],loadouts:{crush:main,ranged:range},primary:'crush',
+    encounter:{id:'scurrius',kind:'Boss'},kerisItem:{name:'Keris partisan'}
+  });
+  assert.equal(bag.some(item=>item.name==='Fire cape'),false);
+  assert.ok(bag.some(item=>item.name==='Shortbow'&&item.kind==='Switch'));
+  assert.equal(bag.find(item=>item.name==='Karambwans').quantity,8);
+  assert.ok(bag.some(item=>item.name==='Keris partisan'));
+  const full=inventorySlots(bag,{Karambwans:28});
+  assert.equal(full.slots.length,28);
+  assert.ok(full.extra>0);
+  const cleared=inventorySlots(bag,{Karambwans:0});
+  assert.ok(cleared.slots.every(item=>item.name!=='Karambwans'));
 });

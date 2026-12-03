@@ -1,5 +1,5 @@
 import { bossDirectory, extraStyles, guideUrl, styleNames } from './encounters.js';
-import { buildLoadout, inventoryPlan, kerisPlan, loggedGear, parseTempleLog, percentageChange, templeUrl } from './loadouts.js';
+import { buildLoadout, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseTempleLog, percentageChange, templeUrl, tripInventory } from './loadouts.js';
 
 const anyStyles=['crush','ranged','magic'];
 function element(parent,tag,text){
@@ -40,6 +40,77 @@ function link(parent,label,href){
 function formatPercent(value){
   return (value>0?'+':'')+new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(value)+'%';
 }
+const gearSlots = [
+  ['Head',2,1],['Cape',1,2],['Neck',2,2],['Ammo',3,2],
+  ['Weapon',1,3],['Body',2,3],['Offhand',3,3],
+  ['Legs',2,4],['Hands',1,5],['Feet',2,5],['Ring',3,5]
+];
+
+function equipmentPanel(parent,style,loadout){
+  const layout=element(parent,'div','');
+  layout.className='gear-layout';
+  layout.setAttribute('aria-label',styleNames[style]+' equipment');
+  const equipped=new Map(loadout.map(slot=>[slot.slot,slot.item]));
+  if(style==='pickaxe'){
+    element(layout,'p',equipped.get('Tool')?.name??'Use the room’s pickaxe spawn.');
+    return;
+  }
+  for(const [slot,column,row] of gearSlots){
+    const tile=element(layout,'div','');
+    const item=equipped.get(slot);
+    tile.className='gear-slot'+(item?' filled':'');
+    tile.style.gridColumn=column;
+    tile.style.gridRow=row;
+    element(tile,'small',slot);
+    element(tile,'strong',item?.name??'—');
+    if(item&&!item.confirmed)element(tile,'small','Check bank');
+  }
+}
+
+function packingPanel(parent,items,quantities){
+  const intro=element(parent,'p','');
+  intro.setAttribute('role','status');
+  const preview=element(parent,'ol','');
+  preview.className='bag-grid';
+  preview.setAttribute('aria-label','28 inventory slots');
+  function draw(){
+    preview.replaceChildren();
+    const {slots,total,extra}=inventorySlots(items,quantities);
+    intro.textContent=extra?total+' items planned · remove '+extra+' to fit 28 slots.':total+' of 28 slots planned';
+    for(let i=0;i<28;i++){
+      const item=slots[i];
+      const tile=element(preview,'li','');
+      if(item){
+        tile.className='bag-slot filled';
+        tile.dataset.kind=item.kind;
+        tile.setAttribute('aria-label','Slot '+(i+1)+': '+item.name);
+        element(tile,'span',item.name);
+      }else{
+        tile.className='bag-slot';
+        tile.setAttribute('aria-label','Slot '+(i+1)+': Empty');
+        element(tile,'small','·');
+      }
+    }
+  }
+  const editing=element(parent,'details','');
+  element(editing,'summary','Adjust packed amounts');
+  const rows=element(editing,'div','');
+  rows.className='planner-controls bag-quantities';
+  for(const item of items){
+    const quantity=input(rows,item.name,'number');
+    quantity.type='number';
+    quantity.min='0';
+    quantity.max='28';
+    quantity.step='1';
+    quantity.value=quantities[item.name]??item.quantity;
+    quantity.oninput=()=>{
+      quantities[item.name]=Math.max(0,Math.min(28,Math.floor(quantity.valueAsNumber)||0));
+      draw();
+    };
+  }
+  draw();
+}
+
 function compare(parent){
   const details=element(parent,'details','');
   element(details,'summary','Compare DPS and percentage change');
@@ -185,24 +256,29 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         const notes=element(output,'ul','');
         for(const room of selected)element(notes,'li',room.name+' · '+room.tip);
       }
-      element(output,'h3','Gear to bring');
-      const cards=element(output,'div','');
-      cards.className='grid';
-      for(const style of styles){
-        const card=element(cards,'article','');
-        element(card,'h3',styleNames[style]);
-        const slots=element(card,'dl','');
-        slots.className='loadout-slots';
-        for(const {slot,item} of buildLoadout(state,entry.id,style,planner.preview)){
-          element(slots,'dt',slot);
-          element(slots,'dd',item?item.name+(item.confirmed?'':' · Check bank'):'No usable item found in tracked gear');
-        }
-      }
       if(!styles.length)element(output,'p','This room uses its own supplies.');
       if(styles.length){
         const selectedRooms=selected.map(room=>room.name);
         const keris=kerisPlan(state,entry.id,selectedRooms);
         let kerisItem;
+        const allLoadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,entry.id,style,planner.preview)]));
+        const mainStyle=styles.find(style=>style!=='pickaxe')??styles[0];
+        const planKey=entry.id+'|'+selectedRooms.join('|')+'|'+styles.join('|');
+        const activeStyles=planner.gearStyle??={};
+        const activeStyle=styles.includes(activeStyles[planKey])?activeStyles[planKey]:mainStyle;
+        element(output,'h3','Gear to bring');
+        if(styles.length>1){
+          const stylePicker=input(output,'Show equipment for','select');
+          stylePicker.dataset.gearStyle='true';
+          for(const style of styles)option(stylePicker,style,styleNames[style]);
+          stylePicker.value=activeStyle;
+          stylePicker.onchange=()=>{
+            activeStyles[planKey]=stylePicker.value;
+            drawLoadouts();
+            output.querySelector('[data-gear-style]')?.focus();
+          };
+        }
+        equipmentPanel(output,activeStyle,allLoadouts[activeStyle]);
         if(keris){
           const panel=element(output,'div','');
           element(panel,'h3','Keris for this trip');
@@ -224,8 +300,19 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
             if(kerisItem.needsSocket)element(panel,'small','Fit '+kerisItem.jewel+' before the trip. Plan one fitted jewel per partisan.');
           }
         }
+        const effects=matchupEffects(entry.id,allLoadouts[activeStyle],kerisItem,selectedRooms);
+        if(effects.length){
+          element(output,'h3','Matchup bonuses');
+          const list=element(output,'ul','');
+          for(const effect of effects)element(list,'li',effect);
+        }
+        element(output,'h3','Inventory preview');
+        element(output,'p','Starts with your '+styleNames[mainStyle].toLowerCase()+' setup equipped. Switches and suggested supplies use bag slots.');
+        const packingData=planner.quantities??={};
+        const quantities=packingData[planKey]??={};
+        packingPanel(output,tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry}),quantities);
         element(output,'h3','Inventory checklist');
-        const bag=inventoryPlan(state,entry.id,styles,selected.map(room=>room.name));
+        const bag=inventoryPlan(state,entry.id,styles,selectedRooms);
         const packed=planner.packed[entry.id]??=new Set();
         for(const row of bag.rows)check(output,row.label+' · '+row.detail,packed.has(row.label),checked=>{
           if(checked)packed.add(row.label);else packed.delete(row.label);
