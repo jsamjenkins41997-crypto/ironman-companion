@@ -25,5 +25,8 @@ Open Bosses & Raids, search for an encounter, and select the rooms to include. C
 
 Use Quick add owned gear on either Equipment or Bosses & Raids to record a pasted list of item names. Existing names are deduplicated. Unknown items are kept as custom gear.
 
+Current progression focus
+Validate and tune TheHardDong’s live recommendations before expanding to general account onboarding. The Dashboard equipment readiness panel checks crafted upgrade materials and levels. Track demon tears in Supplies to evaluate Confliction gauntlets.
+
 Outstanding
-Cloud Load keeps the higher levels, XP and boss KC. Review inventory differences and choose whether to keep device inventory or apply the cloud values. Cloud Save still replaces the remote snapshot after confirmation. WOM polling records actual progress changes and skips re-rendering focused editors. Moderate-attention broad arrows and incomplete crafting prerequisites need review. Live desktop/iPhone authentication, PWA and cross-device persistence require staging verification. Later work includes conflict-safe automatic cloud sync, TempleOSRS collection log integration, dependency-based scoring, XP and supply forecasts, bossing efficiency, daily/weekly objectives and mobile improvements.
+Cloud Load keeps the higher levels, XP and boss KC. Review inventory differences and choose whether to keep device inventory or apply the cloud values. Cloud Save still replaces the remote snapshot after confirmation. WOM polling records actual progress changes and skips re-rendering focused editors. Live desktop/iPhone authentication, PWA and cross-device persistence require staging verification. Later work includes conflict-safe automatic cloud sync, TempleOSRS collection log integration, dependency-based scoring, XP and supply forecasts, bossing efficiency, daily/weekly objectives and mobile improvements.
