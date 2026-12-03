@@ -35,6 +35,8 @@ In Bosses & Raids, Best owned uses the preferred matching gear. Budget owned pri
 
 For Doom, Scorching bow covers the main ranged role unless a Twisted bow is owned. Keep Scorching bow as a switch with Twisted bow. The deeper-delve option packs melee and magic demonbane weapons as one-item switches. Budget can use Darklight and an eligible Slayer's staff if owned, plus more economical arrows, while retaining the main demonbane bow if available.
 
+Packing uses the latest imported bank quantities and available potion doses when a snapshot exists. Without a snapshot it uses the manual supply counters. Spell plans use a tracked Rune pouch or Divine rune pouch, show their contents and pack extra rune types as loose stacks. Verify charges separately on powered weapons. Chambers has entry and Great Olm packing stages, with raid-made or raid-dropped potions in the Olm preview. ToA has a post-resupply stage for the Helpful Spirit's Supplies bag. Theatre and the Fractured Archive show their supply sources.
+
 Current progression focus
 Validate and tune TheHardDong’s live recommendations before expanding to general account onboarding. The Dashboard equipment readiness panel checks crafted upgrade materials and levels. Track demon tears in Supplies to evaluate Confliction gauntlets.
 

@@ -3,6 +3,7 @@ import { buildLoadout, gearKey, gearProgression, inventoryPlan, inventorySlots, 
 import { bankItems, equipmentOwned, equipmentSource, itemWikiUrl, loadItemCatalog, parseBankExport, searchItems } from './item-catalog.js';
 import { itemPixels, paintItemPixels } from './item-pixels.js';
 import { defenceTypes, encounterTargets, loadTargetCatalog, preferredTargetStyle, targetSource } from './target-matchups.js';
+import { raidSupplyPlan, runePlans } from './trip-stock.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -290,7 +291,7 @@ function packingPanel(parent,items,quantities,loadouts){
       button.setAttribute('aria-label','Inspect '+item.name+' in slot '+(i+1));
       button.setAttribute('aria-pressed','false');
       slotItem(button,item.name,equipmentSlots.get(item.name));
-      button.onclick=()=>selectSlot(preview,button,readout,item.name+' · '+item.kind,item.name);
+      button.onclick=()=>selectSlot(preview,button,readout,item.name+' · '+item.kind+(item.detail?' · '+item.detail:''),item.name);
     }
   }
   const editing=element(parent,'details','');
@@ -301,11 +302,12 @@ function packingPanel(parent,items,quantities,loadouts){
     const quantity=input(rows,item.name,'number');
     quantity.type='number';
     quantity.min='0';
-    quantity.max='28';
+    const limit=['Rune pouch','Rune stack'].includes(item.kind)||item.name==='Supplies bag'?1:28;
+    quantity.max=String(limit);
     quantity.step='1';
     quantity.value=quantities[item.name]??item.quantity;
     quantity.oninput=()=>{
-      quantities[item.name]=Math.max(0,Math.min(28,Math.floor(quantity.valueAsNumber)||0));
+      quantities[item.name]=Math.max(0,Math.min(limit,Math.floor(quantity.valueAsNumber)||0));
       draw();
     };
   }
@@ -558,7 +560,7 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
     const targetKeys=planner.targetKeys??={};
     const targetKey=row=>row.id+'|'+row.version;
     let focusedTarget=knownTargets.find(row=>targetKey(row)===targetKeys[entry.id]);
-    const combatStyles=anyStyles.concat(['stab','slash','heavy','air','water','fire','earth']);
+    const combatStyles=anyStyles.concat(['stab','slash','heavy','light','air','water','fire','earth']);
     const available=new Set(combatStyles.filter(style=>buildLoadout(state,entry.id,style)[0].item));
     let styleChooser,defaultStyle;
     const budgets=planner.budgets??={};
@@ -800,20 +802,52 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         }
         element(output,'h3','Inventory preview');
         element(output,'p','Starts with your '+styleNames[mainStyle].toLowerCase()+' setup equipped. Switches and suggested supplies use bag slots.');
+        const resupply=raidSupplyPlan(entry.id,selectedRooms);
+        const stages=planner.supplyStages??={};
+        const stage=resupply?.stages.some(([id])=>id===stages[entry.id])?stages[entry.id]:resupply?.defaultStage;
+        if(resupply?.stages.length>1){
+          const stagePicker=input(output,'Packing stage','select');
+          stagePicker.dataset.packingStage='true';
+          for(const [id,label] of resupply.stages)option(stagePicker,id,label);
+          stagePicker.value=stage;
+          stagePicker.onchange=()=>{
+            stages[entry.id]=stagePicker.value;
+            drawLoadouts();
+            output.querySelector('[data-packing-stage]')?.focus();
+          };
+        }
+        if(resupply){
+          const note=element(output,'details','');
+          element(note,'summary','Supplies obtained inside the raid');
+          for(const text of resupply.notes)element(note,'p',text);
+        }
         const packingData=planner.quantities??={};
-        const quantities=packingData[planKey]??={};
-        packingPanel(output,tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry}),quantities,allLoadouts);
+        const quantities=packingData[planKey+'|'+(stage??'entry')]??={};
+        const runes=runePlans(state,{styles,loadouts:allLoadouts,encounter:entry,budget});
+        const supplies=tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry,budget,stage,runes});
+        packingPanel(output,supplies,quantities,allLoadouts);
+        if(runes.notes.length){
+          const details=element(output,'details','');
+          element(details,'summary','Spell runes and charges');
+          const list=element(details,'ul','');
+          for(const note of runes.notes)element(list,'li',note);
+          const pouch=supplies.find(item=>item.kind==='Rune pouch');
+          if(pouch)element(list,'li',pouch.name+' · '+pouch.detail);
+          for(const stack of supplies.filter(item=>item.kind==='Rune stack'))element(list,'li','Loose stack · '+stack.detail);
+        }
         element(output,'h3','Inventory checklist');
         const bag=inventoryPlan(state,entry.id,styles,selectedRooms);
         const packed=planner.packed[entry.id]??=new Set();
-        for(const row of bag.rows)check(output,row.label+' · '+row.detail,packed.has(row.label),checked=>{
+        for(const row of stage==='olm'?[]:bag.rows)check(output,row.label+' · '+row.detail,packed.has(row.label),checked=>{
           if(checked)packed.add(row.label);else packed.delete(row.label);
         });
         if(kerisItem){
           const worn=allLoadouts[mainStyle][0]?.item?.name===kerisItem.name;
           bag.prep.unshift((worn?'Equip ':'Keris switch: ')+kerisItem.name);
         }
-        for(const label of bag.prep)check(output,label,packed.has(label),checked=>{
+        const prep=(stage==='olm'||stage==='spirit')?bag.prep.filter(label=>label!=='Melee boost if you use one'):bag.prep;
+        if(stage==='olm')prep.unshift('Collect raid potions before entering Great Olm');
+        for(const label of prep)check(output,label,packed.has(label),checked=>{
           if(checked)packed.add(label);else packed.delete(label);
         });
         compare(output);

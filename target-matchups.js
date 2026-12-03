@@ -66,5 +66,10 @@ export function preferredTargetStyle(targets,preferred,available){
     const element=targets[0].weakness?.element;
     if(available.has(element)&&targets.every(row=>row.weakness?.element===element))return element;
   }
+  if(preferred==='ranged'){
+    const matches=['light','heavy'].filter(style=>available.has(style)&&targets.every(row=>
+      Number.isFinite(row.defensive[style])&&row.defensive[style]<row.defensive.standard));
+    if(matches.length===1)return matches[0];
+  }
   return preferred;
 }

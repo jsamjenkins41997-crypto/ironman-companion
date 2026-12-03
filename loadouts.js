@@ -1,4 +1,5 @@
 import { equipmentOwned } from './item-catalog.js';
+import { doseOrder, food, prayer, runePlans, tripStock } from './trip-stock.js';
 
 export const xpAtLevel = level => {
   let total = 0;
@@ -18,6 +19,7 @@ const weapons = {
   slash:[['Scythe of vitur',80],['Soulreaper axe',80],['Noxious halberd',80],['Blade of saeldor',80],['Abyssal tentacle',75],['Abyssal whip',70],['Zombie axe',65],['Dragon scimitar',60],['Rune scimitar',40],['Adamant scimitar',30],['Mithril scimitar',20],['Steel scimitar',5],['Bronze sword',1]],
   crush:[['Inquisitor’s mace',80],['Dual macuahuitl',75],['Zombie axe',65],['Dragon mace',60],['Glacial temotli',55],['Rune mace',40],['Adamant mace',30],['Steel mace',5],['Bronze mace',1]],
   ranged:[['Corrupted Bowfa',80],['Bow of faerdhinen',80],['Toxic blowpipe',75],['Scorching bow',77],['Rune crossbow',61],['Magic shortbow (i)',50],['Magic shortbow',50],['Yew shortbow',40],['Maple shortbow',30],['Oak shortbow',5],['Shortbow',1]],
+  light:[['Toxic blowpipe',75],['Dragon dart',60],['Amethyst dart',50],['Rune dart',40],['Adamant dart',30],['Mithril dart',20],['Steel dart',5],['Bronze dart',1]],
   heavy:[['Dragon hunter crossbow',70],['Zaryte crossbow',80],['Armadyl crossbow',70],['Dragon crossbow',64],['Rune crossbow',61],['Adamant crossbow',46],['Steel crossbow',31]],
   magic:[["Tumeken's shadow",85],['Sanguinesti staff',82],['Eye of Ayak',75],['Trident of the swamp',78],['Trident of the seas',75],["Warped sceptre",62],['Iban’s staff (u)',50],['Mystic fire staff',40],['Staff of fire',1],['Staff of air',1]],
   air:[['Harmonised nightmare staff',82],['Mystic air staff',40],['Air battlestaff',30],['Staff of air',1]],
@@ -134,6 +136,7 @@ export function uniqueEquipmentNames(names){
 }
 const melee = new Set(['stab','slash','crush']);
 const spellStyle = new Set(['magic','air','water','fire','earth','freeze']);
+const rangedStyles = new Set(['ranged','heavy','light']);
 const crystal = ['Crystal helm','Crystal body','Crystal legs'];
 const twoHanded = name => /scythe|soulreaper|halberd|bowfa|faerdhinen|blowpipe|shortbow|scorching bow|twisted bow|tumeken|macuahuitl|spear|temotli/i.test(name);
 const armourLevels = {
@@ -391,13 +394,17 @@ const protection={
   [doom]:'Anti-venom and Arceuus demonbane spell runes for deeper delves'
 };
 export function inventoryPlan(state, id, styles, roomNames=[]) {
+  const stock=tripStock(state);
+  const hasBank=Boolean(state.bank?.items?.length);
   const rows=stockGroups.map(([label,names])=>{
-    const tracked=names.filter(name=>Object.hasOwn(state.supplies??{},name));
-    return {label,detail:tracked.length?tracked.map(name=>name+' × '+state.supplies[name].toLocaleString()).join(' · '):'Check bank stock'};
+    const bankNames=label==='Food'?food:label==='Prayer restoration'?doseOrder(prayer):doseOrder(['Saradomin brew']);
+    const tracked=hasBank?bankNames.filter(name=>stock(name)>0):names.filter(name=>stock(name)!==undefined);
+    return {label,detail:tracked.length?tracked.map(name=>name+' × '+stock(name).toLocaleString()).join(' · '):
+      hasBank?'None in bank snapshot':'Check bank stock'};
   });
   const prep=new Set(['Teleport out or another exit plan']);
   if(styles.some(style=>melee.has(style)))prep.add('Melee boost if you use one');
-  if(styles.includes('ranged')||styles.includes('heavy'))prep.add('Compatible ammo or weapon charges, if required');
+  if(styles.some(style=>rangedStyles.has(style)))prep.add('Compatible ammo or weapon charges, if required');
   if(styles.some(style=>spellStyle.has(style)))prep.add('Runes or charges for your chosen spellbook and weapon');
   for(const element of ['air','water','fire','earth']){
     if(styles.includes(element))prep.add(element[0].toUpperCase()+element.slice(1)+' spell runes and the Standard spellbook');
@@ -443,17 +450,22 @@ export function matchupEffects(id,loadout,kerisItem,roomNames=[],attributes=[]) 
 }
 
 // Quantities are suggested items to pack; tracked bank stock is shown separately.
-export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter}) {
+export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter,budget=false,stage='entry',
+  runes=runePlans(state,{styles,loadouts,encounter,budget})}) {
   const items=new Map();
-  const add=(name,quantity=1,kind='Supply')=>{
-    if (quantity>0 && !items.has(name)) items.set(name,{name,quantity,kind});
+  const add=(name,quantity=1,kind='Supply',detail)=>{
+    if (quantity>0 && !items.has(name)) items.set(name,{name,quantity,kind,...(detail?{detail}:{})});
   };
-  const bank=state.supplies??{};
+  const stock=tripStock(state);
+  const bankImported=Boolean(state.bank?.items?.length);
   const supply=(names,quantity)=>{
-    const name=names.find(item=>bank[item]>0)??names[0];
-    const stock=bank[name];
-    if (stock===undefined) add(name,quantity,'Check bank');
-    else if (stock>0) add(name,Math.min(quantity,stock));
+    let remaining=quantity;
+    for(const name of names){
+      const count=Math.min(remaining,stock(name)??0);
+      add(name,count);
+      remaining-=count;
+    }
+    if(remaining===quantity&&!bankImported&&stock(names[0])===undefined)add(names[0],quantity,'Check bank');
   };
   const worn=new Set((loadouts[primary]??[]).map(slot=>slot.item?.name));
   if(encounter.id===doom&&loadouts[primary]?.[0]?.item?.name==='Twisted bow'&&equipmentOwned(state).some(name=>gearKey(name)==='scorching bow'))
@@ -468,24 +480,46 @@ export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter
   }
   if(kerisItem&&!worn.has(kerisItem.name)) add(kerisItem.name,1,'Switch');
   if(styles.includes('pickaxe')&&!loadouts.pickaxe?.[0]?.item)add('Pickaxe or room spawn',1,'Check room');
-  supply(['Sharks','Karambwans','Food'],styles.length>2?4:8);
-  supply(['Super restore(4)','Prayer potion(4)'],4);
-  if(encounter.kind==='Raid'||['tzkal_zuk','sol_heredit'].includes(encounter.id)) supply(['Saradomin brew(4)'],3);
-  if(styles.some(style=>melee.has(style))){
-    if(bank['Super combat(4)']>0)supply(['Super combat(4)'],1);
-    else {supply(['Super attack(4)'],1);supply(['Super strength(4)'],1);}
+  const olm=encounter.id.startsWith('chambers_of_xeric')&&stage==='olm';
+  const spirit=encounter.id.startsWith('tombs_of_amascut')&&stage==='spirit';
+  if(olm){
+    add('Overload (+)',1,'Raid supply','Get from a room drop or prepare before entering Olm.');
+    add('Prayer enhance (+)',1,'Raid supply','Get from a room drop or prepare inside the raid.');
+    add('Revitalisation (+)',3,'Raid supply');
+    add('Xeric’s aid (+)',7,'Raid supply');
+  }else if(spirit){
+    add('Supplies bag',1,'Raid supply','Open the Helpful Spirit’s bag. Contents depend on your pack and raid settings.');
   }
-  if(styles.includes('ranged')||styles.includes('heavy')){
-    supply(['Ranging potion(4)'],1);
-    const rangedSets=styles.filter(style=>style==='ranged'||style==='heavy').map(style=>loadouts[style]);
-    if(rangedSets.some(set=>/blowpipe/i.test(set[0]?.item?.name??'')))add('Blowpipe darts and scales',1,'Check charges');
+  if(!olm){
+    supply(bankImported?food:['Sharks','Karambwans','Food'],spirit?2:styles.length>2?4:8);
+    supply(doseOrder(prayer),spirit?2:4);
+    if(encounter.kind==='Raid'||[doom,'tzkal_zuk','sol_heredit'].includes(encounter.id)) supply(doseOrder(['Saradomin brew']),3);
+  }
+  if(!olm&&!spirit&&styles.some(style=>melee.has(style))&&(encounter.id!==doom||melee.has(primary))){
+    const boost=doseOrder(['Divine super combat potion','Super combat potion']);
+    if(boost.some(name=>stock(name)>0))supply(boost,1);
+    else {supply(doseOrder(['Super attack']),1);supply(doseOrder(['Super strength']),1);}
+  }
+  if(styles.some(style=>rangedStyles.has(style))){
+    if(!olm&&!spirit)supply(doseOrder(budget?['Ranging potion','Divine ranging potion']:['Divine ranging potion','Ranging potion']),1);
+    const rangedSets=styles.filter(style=>rangedStyles.has(style)).map(style=>loadouts[style]);
     if(rangedSets.some(set=>weaponAmmo(set[0]?.item?.name,encounter.id,state.levels)&&!set.some(({slot})=>slot==='Ammo')))
       add('Compatible ammo',1,'Check bank');
   }
-  if(styles.some(style=>spellStyle.has(style)))add('Rune pouch or spell runes');
-  if(encounter.id.startsWith('chambers_of_xeric'))supply(['Stamina(4)'],1);
-  if(encounter.id===doom)supply(['Extended anti-venom+(4)','Anti-venom+(4)'],1);
-  add('Teleport out',1,'Exit');
+  const runeDetail=entry=>entry.count.toLocaleString()+' '+entry.name+(entry.count===1?'':'s')+
+    (entry.verified?'':' (check stock)');
+  if(runes.pouch&&runes.inside.length)add(runes.pouch,1,'Rune pouch',runes.inside.map(runeDetail).join(' · '));
+  for(const stack of runes.outside)add(stack.name,1,'Rune stack',runeDetail(stack));
+  if(encounter.id.startsWith('chambers_of_xeric'))supply(doseOrder(['Stamina potion']),1);
+  if([doom,'zulrah','vorkath'].includes(encounter.id))supply(doseOrder(['Extended anti-venom+','Anti-venom+','Anti-venom']),1);
+  if(['vorkath','king_black_dragon'].includes(encounter.id))
+    supply(doseOrder(['Extended super antifire','Super antifire potion','Extended antifire','Antifire potion']),1);
+  if(['kril_tsutsaroth','scorpia','kalphite_queen'].includes(encounter.id))
+    supply(doseOrder(['Antidote++','Superantipoison','Antipoison']),1);
+  const exits=['Teleport to house','Varrock teleport','Lumbridge teleport','Falador teleport','Camelot teleport',
+    'Ring of dueling(8)','Ring of dueling(7)','Ring of dueling(6)','Ring of dueling(5)','Ring of dueling(4)',
+    'Ring of dueling(3)','Ring of dueling(2)','Ring of dueling(1)','Royal seed pod'];
+  add(exits.find(name=>stock(name)>0)??'Teleport out',1,'Exit');
   return [...items.values()];
 }
 
@@ -494,7 +528,8 @@ export function inventorySlots(items,quantities={}) {
   let total=0;
   for(const item of items){
     const count=quantities[item.name]??item.quantity;
-    const actual=Number.isInteger(count)?Math.max(0,Math.min(28,count)):0;
+    const cap=['Rune pouch','Rune stack'].includes(item.kind)||item.name==='Supplies bag'?1:28;
+    const actual=Number.isInteger(count)?Math.max(0,Math.min(cap,count)):0;
     total+=actual;
     for(let i=0;i<actual&&packed.length<28;i++)packed.push(item);
   }

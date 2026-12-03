@@ -1,5 +1,5 @@
 // Style suggestions are practical starting points. Each entry links to its encounter guide.
-export const styleNames={stab:'Stab melee',slash:'Slash melee',crush:'Crush melee',ranged:'Ranged',heavy:'Crossbow ranged',magic:'Magic',air:'Air spells',water:'Water spells',fire:'Fire spells',earth:'Earth spells',freeze:'Ancient Magicks freezes',pickaxe:'Pickaxe'};
+export const styleNames={stab:'Stab melee',slash:'Slash melee',crush:'Crush melee',ranged:'Ranged',heavy:'Crossbow ranged',light:'Light ranged',magic:'Magic',air:'Air spells',water:'Water spells',fire:'Fire spells',earth:'Earth spells',freeze:'Ancient Magicks freezes',pickaxe:'Pickaxe'};
 const rooms = entries=>entries.map(([name,styles,tip])=>({name,styles:styles.split(' ').filter(Boolean),tip}));
 const chambers=rooms([
  ['Great Olm','slash magic ranged','Bring melee and magic for the hands and ranged for the head. Confirm your team role.'],
