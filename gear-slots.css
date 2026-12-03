@@ -36,24 +36,34 @@
   border-radius: 4px;
   background: linear-gradient(145deg,#30251f,#211c18);
 }
-.slot-panel .gear-slot {flex-direction: column; gap: 3px; min-height: 53px}
+.slot-panel .gear-slot {flex-direction: column; gap: 3px; min-height: 65px; padding: 4px 0}
 .slot-panel .gear-slot.filled, .slot-panel .bag-slot.filled {
   border-color: #806647;
   background: linear-gradient(145deg,#503923,#2c241d);
 }
 .slot-panel .gear-slot small {font-size: .65rem; line-height: 1; color: #e0ceb4}
 .slot-panel .bag-slot button {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
   width: 100%;
-  min-height: 42px;
+  min-height: 49px;
   margin: 0;
-  padding: 0;
+  padding: 3px 0;
   border: 0;
   border-radius: 3px;
   background: transparent;
 }
 .slot-panel button[aria-pressed=true] {outline: 2px solid #f0c778; outline-offset: -2px}
+.slot-item-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
 .slot-item-name {
   max-width: 100%;
   display: -webkit-box;

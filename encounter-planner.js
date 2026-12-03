@@ -1,6 +1,7 @@
 import { bossDirectory, extraStyles, guideUrl, learningDifficulty, styleNames } from './encounters.js';
 import { buildLoadout, gearKey, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponSuggestions } from './loadouts.js';
 import { bankItems, equipmentOwned, equipmentSource, itemWikiUrl, loadItemCatalog, parseBankExport, searchItems } from './item-catalog.js';
+import { itemPixels, paintItemPixels } from './item-pixels.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -212,6 +213,19 @@ function selectSlot(layout,button,readout,text,name){
   else readout.wiki.removeAttribute('href');
 }
 
+function slotItem(button,name,slot){
+  const artwork=itemPixels(name,slot);
+  if(artwork){
+    const canvas=document.createElement('canvas');
+    if(paintItemPixels(canvas,artwork)){
+      canvas.className='slot-item-icon';
+      canvas.setAttribute('aria-hidden','true');
+      button.append(canvas);
+    }
+  }
+  element(button,'span',name??'Empty').className='slot-item-name';
+}
+
 function equipmentPanel(parent,style,loadout,upgrades){
   const panel=element(parent,'div','');
   panel.className='slot-panel';
@@ -233,14 +247,14 @@ function equipmentPanel(parent,style,loadout,upgrades){
     button.setAttribute('aria-label',slot+': '+description);
     button.setAttribute('aria-pressed','false');
     element(button,'small',slot);
-    element(button,'span',item?.name??'Empty').className='slot-item-name';
+    slotItem(button,item?.name,slot);
     const upgrade=upgrades.find(entry=>entry.slot===slot);
     button.onclick=()=>selectSlot(layout,button,readout,slot+' · '+description+(upgrade?' · Recommended next: '+upgrade.next:''),item?.name);
     if(item&&(slot==='Weapon'||pick))button.onclick();
   }
 }
 
-function packingPanel(parent,items,quantities){
+function packingPanel(parent,items,quantities,loadouts){
   const panel=element(parent,'div','');
   panel.className='slot-panel';
   element(panel,'div','Inventory').className='slot-title';
@@ -251,6 +265,8 @@ function packingPanel(parent,items,quantities){
   preview.className='bag-grid';
   preview.setAttribute('aria-label','28 inventory slots');
   const readout=slotReadout(panel,'Tap a packed slot to inspect it.');
+  const equipmentSlots=new Map(Object.values(loadouts).flatMap(loadout=>loadout
+    .filter(({item})=>item).map(({slot,item})=>[item.name,slot])));
   function draw(){
     preview.replaceChildren();
     const {slots,total,extra}=inventorySlots(items,quantities);
@@ -269,7 +285,7 @@ function packingPanel(parent,items,quantities){
       button.type='button';
       button.setAttribute('aria-label','Inspect '+item.name+' in slot '+(i+1));
       button.setAttribute('aria-pressed','false');
-      element(button,'span',item.name).className='slot-item-name';
+      slotItem(button,item.name,equipmentSlots.get(item.name));
       button.onclick=()=>selectSlot(preview,button,readout,item.name+' · '+item.kind,item.name);
     }
   }
@@ -701,7 +717,7 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         element(output,'p','Starts with your '+styleNames[mainStyle].toLowerCase()+' setup equipped. Switches and suggested supplies use bag slots.');
         const packingData=planner.quantities??={};
         const quantities=packingData[planKey]??={};
-        packingPanel(output,tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry}),quantities);
+        packingPanel(output,tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry}),quantities,allLoadouts);
         element(output,'h3','Inventory checklist');
         const bag=inventoryPlan(state,entry.id,styles,selectedRooms);
         const packed=planner.packed[entry.id]??=new Set();
