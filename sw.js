@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'ironman-companion:' + encodeURIComponent(scope.href) + ':';
-const cache = cachePrefix + 'v5';
+const cache = cachePrefix + 'v6';
 const shell = ['./', './index.html', './environment.js', './progress.js', './encounters.js', './loadouts.js', './encounter-planner.js', './deployment.js', './manifest.json', './icon.svg']
   .map(path => new URL(path, scope).href);
 

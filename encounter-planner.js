@@ -130,10 +130,18 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         if(!response.ok)throw Error('TempleOSRS returned '+response.status);
         saveLog(await response.json());
       }catch(error){
-        status('TempleOSRS could not be read in this browser. Open the JSON link and import its response. '+error.message);
+        status('TempleOSRS could not be read in this browser. Open the JSON link and paste or import its response. '+error.message);
       }finally{temple.disabled=false;}
     });
     link(gearOptions,'Open this account’s TempleOSRS JSON',templeUrl(state.rsn));
+    const pasteBox=element(gearOptions,'details','');
+    element(pasteBox,'summary','Paste TempleOSRS JSON');
+    const pasteLabel=element(pasteBox,'label','Collection-log JSON');
+    const pasteInput=element(pasteLabel,'textarea','');
+    pasteInput.rows=4;
+    action(pasteBox,'Import pasted log',()=>{
+      try{saveLog(JSON.parse(pasteInput.value));}catch(error){status(error.message);}
+    });
     const importFile=input(gearOptions,'Import TempleOSRS JSON','file');
     importFile.type='file';
     importFile.accept='.json,application/json';
