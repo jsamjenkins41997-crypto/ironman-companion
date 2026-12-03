@@ -1,1 +1,28 @@
-const CACHE='ironman-v2';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./manifest.json','./icon.svg']))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===self.location.origin)e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))});
+const scope = new URL(self.registration.scope);
+const cachePrefix = 'ironman-companion:' + encodeURIComponent(scope.href) + ':';
+const cache = cachePrefix + 'v4';
+const shell = ['./', './index.html', './environment.js', './progress.js', './deployment.js', './manifest.json', './icon.svg']
+  .map(path => new URL(path, scope).href);
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(cache).then(store => store.addAll(shell)));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key.startsWith(cachePrefix) && key !== cache)
+      .map(key => caches.delete(key))
+  )));
+});
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  const navigation = event.request.mode === 'navigate' && shell.slice(0, 2).includes(url.origin + url.pathname);
+  if (!navigation && !shell.includes(url.href)) return;
+
+  event.respondWith(fetch(event.request).catch(async () => {
+    const store = await caches.open(cache);
+    return (await store.match(navigation ? shell[0] : event.request)) || Response.error();
+  }));
+});

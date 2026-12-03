@@ -1,1 +1,24 @@
-V2: Replace index.html and sw.js in repository root. Keep other files. Existing local storage key is unchanged. Automatic WOM refresh runs while app is visible. Cloud saves remain explicit. Confirm email before signing in. Temple and bank integration remain manual.
+Ironman Companion setup and release checks
+
+Runtime
+The app is plain HTML, CSS and JavaScript. It stores progress in the browser, retrieves public levels/XP/KC from Wise Old Man, and saves and loads snapshots explicitly with Supabase. Browser cloud operations use the signed-in user's ironman_profiles row and depend on owner-only RLS.
+
+Production serves the repository root at https://jsamjenkins41997-crypto.github.io/ironman-companion/ from main. That root's deployment.js is production-only and accepted only at the canonical production Pages location. Production retains the existing ironman-v1 progress key and Supabase auth storage key. Staging and loopback have isolated progress and session keys; browser origins also isolate those stores. Each service worker manages cache names for its scope and only intercepts its shell assets. Change the worker cache version when changing precached assets. Legacy caches may still exist and are unused by the new worker.
+
+Local development (Node 22)
+1. Get a public publishable key from the development Supabase project's Connect/API Keys panel. Set IRONMAN_DEV_SUPABASE_KEY in your terminal. In PowerShell use $env:IRONMAN_DEV_SUPABASE_KEY = '<publishable key>'.
+2. Run node --test and node scripts/build.mjs development.
+3. Serve dist/development as the root of a local HTTP server. For example, python -m http.server 8080 --directory dist/development and open http://localhost:8080/. Configure that exact loopback URL in development Supabase Auth Redirect URLs if testing confirmation links.
+4. The source checkout served directly on loopback runs with cloud disabled. Use the built site to test development cloud. The build refuses to replace an existing output directory; remove or move the old generated target before rebuilding.
+
+Staging (free Cloudflare Pages)
+1. Create a Direct Upload Pages project with the exact hostname ironman-companion-staging.pages.dev. If the service gives it a different hostname, update environment.js, scripts/build.mjs, tests and these instructions before using it.
+2. Upload the contents of dist/development to this staging project. GitHub Actions can also make the ironman-staging-site artifact on Develop pushes after setting the repository variable IRONMAN_DEV_SUPABASE_KEY to the public development key. Use the stable Pages project URL.
+3. In development Supabase Auth URL Configuration, set the Site URL to https://ironman-companion-staging.pages.dev/ and allow that same redirect URL. Create a development-only test account. Use separate test progress because the current cloud buttons replace snapshots.
+4. Confirm staging branding, sign-up/confirmation/sign-in, sign-out and session persistence on reload. Use a test profile to save on desktop and load on iPhone, then reverse the direction. Confirm an unsigned browser or a second test account cannot retrieve the first test profile. On iPhone open Safari and use Share > Add to Home Screen. Check offline reopening on both desktop and iPhone.
+
+Release gate
+Run node --test and node scripts/build.mjs production. The build publishes just the allowlisted static assets into dist/production. GitHub Pages currently uses the main root. Keep that source on main and release only with user approval. GitHub Actions validates build targets and does not publish or change Pages settings. Use a representative backup and the staging smoke tests before opening a production pull request.
+
+Outstanding
+Cloud Load keeps the higher levels, XP and boss KC. Review inventory differences and choose whether to keep device inventory or apply the cloud values. Cloud Save still replaces the remote snapshot after confirmation. WOM polling can produce repetitive history and interrupt form editing. Moderate-attention broad arrows and incomplete crafting prerequisites need review. Live desktop/iPhone authentication, PWA and cross-device persistence require staging verification. Later work includes conflict-safe automatic cloud sync, TempleOSRS collection log integration, dependency-based scoring, XP and supply forecasts, bossing efficiency, daily/weekly objectives and mobile improvements.
