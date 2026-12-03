@@ -48,6 +48,8 @@ export function mergeCloudProgress(defaults, local, cloud, useCloudInventory) {
     supplies: useCloudInventory ? { ...local.supplies, ...cloudSupplies } : local.supplies,
     hours: cloud.preferences?.afk_hours || local.hours,
     attention: cloud.preferences?.attention || local.attention,
+    focus: cloud.preferences?.focus || local.focus,
+    collectionLog: local.collectionLog ?? cloud.objectives?.collection_log,
     deferred: cloud.objectives?.deferred ?? local.deferred,
     history: [...history.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
     sync
