@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bossDirectory } from '../encounters.js';
-import { buildLoadout, inventoryPlan, loggedGear, parseTempleLog, percentageChange, skillProgress, xpAtLevel } from '../loadouts.js';
+import { applyConfirmedAccountGear, buildLoadout, inventoryPlan, kerisPlan, loggedGear, parseTempleLog, percentageChange, skillProgress, xpAtLevel } from '../loadouts.js';
 
 test('directory includes all current raids, room switches and newly tracked boss ids',()=>{
   const entries=bossDirectory({unknown_boss:12});
@@ -47,4 +47,28 @@ test('percentages distinguish target XP progress from a relative DPS change',()=
   assert.equal(percentageChange(4,5),25);
   assert.equal(percentageChange(4,3),-25);
   assert.equal(percentageChange(0,5),null);
+});
+
+test('Keris variants use confirmed jewels, meet Attack requirements and stay in their encounters',()=>{
+  const state={...account,levels:{Attack:85},owned:['Keris partisan','Breach of the Scarab','Jewel of the Sun','Eye of the Corruptor','Jewel of Amascut']};
+  assert.equal(kerisPlan(state,'tombs_of_amascut',['Kephri']).recommended,'breach');
+  const raid=kerisPlan(state,'tombs_of_amascut_expert',['Kephri','Wardens']);
+  assert.equal(raid.recommended,'sun');
+  assert.equal(raid.options.find(item=>item.key==='amascut').needsSocket,true);
+  assert.deepEqual(kerisPlan(state,'kalphite_queen').options.map(item=>item.key),['breach','partisan']);
+  assert.equal(kerisPlan(state,'vorkath'),null);
+  assert.deepEqual(kerisPlan({...state,levels:{Attack:65}},'tombs_of_amascut').options.map(item=>item.key),['partisan']);
+  assert.equal(kerisPlan({...state,owned:['Jewel of the Sun'],collectionLog:{rsn:state.rsn,unlocked:['Keris partisan']}},'tombs_of_amascut'),null);
+  const fitted=kerisPlan({...state,owned:['Keris partisan of the sun']},'tombs_of_amascut');
+  assert.equal(fitted.options[0].needsSocket,false);
+});
+
+test('TheHardDong confirmed inventory update runs once and leaves other accounts alone',()=>{
+  const state={rsn:'TheHardDong',owned:['Abyssal whip','Breach of the Scarab']};
+  assert.equal(applyConfirmedAccountGear(state),true);
+  assert.equal(state.owned.length,6);
+  state.owned=state.owned.filter(name=>name!=='Keris partisan');
+  assert.equal(applyConfirmedAccountGear(state),false);
+  assert.equal(state.owned.includes('Keris partisan'),false);
+  assert.equal(applyConfirmedAccountGear({rsn:'Other',owned:[]}),false);
 });

@@ -1,5 +1,5 @@
 import { bossDirectory, extraStyles, guideUrl, styleNames } from './encounters.js';
-import { buildLoadout, inventoryPlan, loggedGear, parseTempleLog, percentageChange, templeUrl } from './loadouts.js';
+import { buildLoadout, inventoryPlan, kerisPlan, loggedGear, parseTempleLog, percentageChange, templeUrl } from './loadouts.js';
 
 const anyStyles=['crush','ranged','magic'];
 function element(parent,tag,text){
@@ -200,12 +200,37 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       }
       if(!styles.length)element(output,'p','This room uses its own supplies.');
       if(styles.length){
+        const selectedRooms=selected.map(room=>room.name);
+        const keris=kerisPlan(state,entry.id,selectedRooms);
+        let kerisItem;
+        if(keris){
+          const panel=element(output,'div','');
+          element(panel,'h3','Keris for this trip');
+          const choice=input(panel,'Partisan or jewel to bring','select');
+          option(choice,'none','Skip Keris');
+          for(const variant of keris.options)option(choice,variant.key,variant.name+(variant.key===keris.recommended?' · Recommended':''));
+          const choiceKey=entry.id+'|'+selectedRooms.join('|');
+          const selections=planner.keris??={};
+          choice.value=selections[choiceKey]??keris.recommended;
+          kerisItem=keris.options.find(variant=>variant.key===choice.value);
+          choice.onchange=()=>{
+            selections[choiceKey]=choice.value;
+            drawLoadouts();
+            output.querySelector('[data-keris-choice]')?.focus();
+          };
+          choice.dataset.kerisChoice='true';
+          if(kerisItem){
+            element(panel,'p',kerisItem.tip);
+            if(kerisItem.needsSocket)element(panel,'small','Fit '+kerisItem.jewel+' before the trip. Plan one fitted jewel per partisan.');
+          }
+        }
         element(output,'h3','Inventory checklist');
         const bag=inventoryPlan(state,entry.id,styles,selected.map(room=>room.name));
         const packed=planner.packed[entry.id]??=new Set();
         for(const row of bag.rows)check(output,row.label+' · '+row.detail,packed.has(row.label),checked=>{
           if(checked)packed.add(row.label);else packed.delete(row.label);
         });
+        if(kerisItem)bag.prep.unshift('Keris switch: '+kerisItem.name);
         for(const label of bag.prep)check(output,label,packed.has(label),checked=>{
           if(checked)packed.add(label);else packed.delete(label);
         });

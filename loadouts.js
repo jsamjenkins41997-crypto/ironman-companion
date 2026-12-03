@@ -58,6 +58,8 @@ export const gearCatalog = [...new Set([
   ...Object.values(weapons).flat().map(([name])=>name),
   ...Object.values(special).flatMap(styles=>Object.values(styles).flat().map(([name])=>name)),
   ...Object.values(armour).flatMap(slots=>Object.values(slots).flat()),...crystal,
+  'Keris','Keris partisan','Keris partisan of breaching','Keris partisan of the sun','Keris partisan of corruption','Keris partisan of Amascut',
+  'Breach of the Scarab','Jewel of the Sun','Eye of the Corruptor','Jewel of Amascut',
   'Tortugan shield','Anti-dragon shield','Dragonfire shield','Dragonfire ward','Salve amulet(e)','Salve amulet(ei)'
 ])].sort((a,b)=>a.localeCompare(b));
 
@@ -136,6 +138,48 @@ export function buildLoadout(state, encounter, style, preview=false) {
     if(item) slots.push({slot,item});
   }
   return slots;
+}
+
+const partisan = 'Keris partisan';
+const kerisJewels = [
+  {key:'breach', jewel:'Breach of the Scarab', name:'Keris partisan of breaching', tip:'Kephri and Kalphite Queen accuracy switch.'},
+  {key:'sun', jewel:'Jewel of the Sun', name:'Keris partisan of the sun', tip:'Raid sustain switch. Save special attack and Prayer for the heal.'},
+  {key:'corruption', jewel:'Eye of the Corruptor', name:'Keris partisan of corruption', tip:'Coordinate the damage-amplifying special with your team.'},
+  {key:'amascut', jewel:'Jewel of Amascut', name:'Keris partisan of Amascut', tip:'Offensive stab option inside ToA. Compare it against your main weapon at your invocation level.'}
+];
+
+export function applyConfirmedAccountGear(state) {
+  const update = 'keris-and-toa-jewels';
+  if (normalise(state.rsn)!=='theharddong' || state.confirmedGearUpdates?.includes(update)) return false;
+  const owned = new Set(state.owned.map(gearKey));
+  for (const item of [partisan, ...kerisJewels.map(entry=>entry.jewel)]) {
+    if (!owned.has(gearKey(item))) state.owned.push(item);
+  }
+  state.confirmedGearUpdates = [...(state.confirmedGearUpdates??[]),update];
+  return true;
+}
+
+export function kerisPlan(state,id,roomNames=[]) {
+  const toa = id==='tombs_of_amascut'||id==='tombs_of_amascut_expert';
+  if (!toa&&id!=='kalphite_queen') return null;
+  const level=state.levels?.Attack??1;
+  const owned=new Set(state.owned.map(gearKey));
+  const has=name=>owned.has(gearKey(name));
+  const canFit=has(partisan);
+  const options=[];
+  if (level>=80) {
+    for (const entry of kerisJewels) {
+      if (toa||entry.key==='breach') {
+        if (has(entry.name)||(canFit&&has(entry.jewel))) options.push({...entry,needsSocket:!has(entry.name)});
+      }
+    }
+  }
+  if (level>=65&&canFit) options.push({key:'partisan',name:partisan,tip:'Use the base partisan for its Kalphite and Scabarite damage bonus.'});
+  if (level>=50&&has('Keris')) options.push({key:'dagger',name:'Keris',tip:'Use the base Keris for its Kalphite and Scabarite damage bonus.'});
+  if (!options.length) return null;
+  const onlyKephri=roomNames.length===1&&roomNames[0]==='Kephri';
+  const preferred=toa&&!onlyKephri?['sun','amascut','corruption','partisan','dagger']:['breach','partisan','dagger','amascut','sun','corruption'];
+  return {options,recommended:preferred.find(key=>options.some(entry=>entry.key===key))??options[0].key,toa};
 }
 
 const stockGroups=[
