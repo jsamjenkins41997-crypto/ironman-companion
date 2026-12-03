@@ -412,14 +412,15 @@ export function renderBankImport(parent,state,{commit,status}){
   const panel=element(parent,'details','');
   panel.className='gear-entry';
   element(panel,'summary','Import RuneLite bank');
-  element(panel,'p','In RuneLite, install Bank Memory and open your bank. In Saved banks, right-click Current bank and choose “Copy item data to clipboard.” Paste the table or open a saved .tsv or .txt file.');
-  const label=element(panel,'label','Bank Memory export');
+  element(panel,'p','Data Export: enable Include bank and Include export button in the plugin settings. Open your in-game bank, then click Export on the Bank card in the plugin sidebar.');
+  element(panel,'p','Bank Memory: in the plugin’s Saved banks tab, right-click your Current bank row and choose “Copy item data to clipboard.”');
+  const label=element(panel,'label','Bank export');
   const paste=element(label,'textarea','');
   paste.rows=4;
   paste.maxLength=500000;
   const file=input(panel,'Open bank export file','file');
   file.type='file';
-  file.accept='.tsv,.txt,text/tab-separated-values,text/plain';
+  file.accept='.tsv,.txt,.csv,.json,text/tab-separated-values,text/plain,text/csv,application/json';
   const summary=element(panel,'p','');
   summary.setAttribute('role','status');
   let items;

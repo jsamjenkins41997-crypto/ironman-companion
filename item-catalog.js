@@ -39,19 +39,41 @@ export function searchItems(items, query, key, limit = 12) {
   }).slice(0, limit).map(match => match.item);
 }
 
+function exportRows(paste) {
+  const content = paste.trim();
+  const [first, ...rest] = content.split(/\r?\n/);
+  const lines = [first, ...rest].filter(line => line.trim());
+  try {
+    if (first.startsWith('[')) return JSON.parse(content);
+    if (first.startsWith('{')) return lines.map(line => JSON.parse(line));
+  } catch {
+    throw new Error('The Data Export JSON is incomplete or invalid. Export the Bank card again.');
+  }
+  if (first.toLowerCase() === 'item id\titem name\titem quantity') {
+    return rest.filter(line => line.trim()).map(line => {
+      const [id, name, quantity, ...extra] = line.split('\t');
+      return extra.length ? null : {id, name, quantity};
+    });
+  }
+  if (/^\d+,\d+,/.test(first)) {
+    return lines.map(line => {
+      const match = /^(\d+),(\d+),(.+)$/.exec(line);
+      return match ? {id:match[1], quantity:match[2], name:match[3]} : null;
+    });
+  }
+  throw new Error('Paste a RuneLite Bank Memory table including its header, or export the Bank card from Data Export.');
+}
+
 export function parseBankExport(paste) {
-  const [header, ...lines] = paste.trim().split(/\r?\n/);
-  if (header.toLowerCase() !== 'item id\titem name\titem quantity')
-    throw new Error('Paste the full item table copied from RuneLite Bank Memory, including its header.');
+  const rows = exportRows(paste);
   const byId = new Map();
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    const [idText, rawName, countText, ...extra] = line.split('\t');
-    const name = rawName?.trim();
-    const id = Number(idText);
-    const quantity = Number(countText);
-    if (extra.length || !/^\d+$/.test(idText) || !Number.isSafeInteger(id) || id < 1 ||
-        !name || !/^\d+$/.test(countText ?? '') || !Number.isSafeInteger(quantity))
+  const integerField = value => typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value));
+  for (const row of rows) {
+    const name = typeof row?.name === 'string' ? row.name.trim() : '';
+    const id = Number(row?.id);
+    const quantity = Number(row?.quantity);
+    if (!integerField(row?.id) || !Number.isSafeInteger(id) || id < 1 ||
+        !name || !integerField(row?.quantity) || !Number.isSafeInteger(quantity) || quantity < 0)
       throw new Error('The bank export contains an invalid item row. Copy the full table again.');
     if (!quantity) continue;
     const previous = byId.get(id);

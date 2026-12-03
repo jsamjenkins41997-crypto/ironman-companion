@@ -29,6 +29,8 @@ Open Find items and view stats to search the OSRS Wiki DPS Calculator equipment 
 
 To import the bank, install Bank Memory from RuneLite's Plugin Hub and open the in-game bank on the intended account. In Saved banks, right-click Current bank and select Copy item data to clipboard. In Equipment, open Import RuneLite bank, paste the full table or select a saved TSV or TXT export, review the preview and choose Import bank snapshot. You can then search imported quantities under Bank snapshot. Each import replaces the last snapshot and preserves manually confirmed gear and tracked supply totals. Gear held outside the bank can be confirmed manually. Bank snapshots stay in the browser until the user opts to save them to their existing cloud profile. Review cloud inventory changes before applying a snapshot from another device. No RuneLite or Jagex credentials are needed.
 
+The Data Export plugin is another option. In its RuneLite settings, enable Include bank and Include export button, then open the in-game bank. In the Data Export sidebar, click Export on the Bank card and paste the copied JSON. You can also enable Include download button and Download as JSON or Download as CSV, and select the downloaded Bank file in Equipment. Choose Bank for a bank snapshot, since Data Export's item rows do not encode which container they came from.
+
 Current progression focus
 Validate and tune TheHardDong’s live recommendations before expanding to general account onboarding. The Dashboard equipment readiness panel checks crafted upgrade materials and levels. Track demon tears in Supplies to evaluate Confliction gauntlets.
 

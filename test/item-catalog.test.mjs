@@ -29,6 +29,20 @@ test('Bank Memory rows retain untradeables, quantities and stable item IDs', () 
   assert.throws(()=>parseBankExport(header+'\n385\tShark\t1\n385\tAbyssal whip\t1'),/inconsistent/);
 });
 
+test('Data Export clipboard JSON and saved bank files produce the same snapshot', () => {
+  const rows = [
+    {id:10828,quantity:1,name:'Helm of Neitiznot'},
+    {id:385,quantity:125,name:'Shark'},
+    {id:200000,quantity:1,name:'Item name, with comma'}
+  ];
+  assert.deepEqual(parseBankExport(JSON.stringify(rows)),rows);
+  assert.deepEqual(parseBankExport(rows.map(row=>JSON.stringify(row)).join('\r\n')),rows);
+  assert.deepEqual(parseBankExport(rows.map(row=>[row.id,row.quantity,row.name].join(',')).join('\n')),rows);
+  assert.throws(()=>parseBankExport('[{"id":385'),/incomplete or invalid/);
+  assert.throws(()=>parseBankExport('[{"id":385,"quantity":[3],"name":"Shark"}]'),/invalid item row/);
+  assert.throws(()=>parseBankExport('{"bank":[{"id":385,"quantity":3,"name":"Shark"}]}'),/invalid item row/);
+});
+
 test('a bank snapshot feeds confirmed gear while later imports can replace only the snapshot', () => {
   const state={owned:['Dragon defender'],levels:{Attack:85,Defence:85},bank:{items:parseBankExport(firstExport)}};
   const loadout=buildLoadout(state,'scurrius','slash');
