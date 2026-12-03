@@ -1,5 +1,9 @@
-import { bossDirectory, extraStyles, guideUrl, styleNames } from './encounters.js';
-import { buildLoadout, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory } from './loadouts.js';
+import { bossDirectory, extraStyles, guideUrl, learningDifficulty, styleNames } from './encounters.js';
+import { buildLoadout, gearKey, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponAmmo, weaponSuggestions } from './loadouts.js';
+import { bankItems, equipmentOwned, equipmentSource, itemWikiUrl, loadItemCatalog, parseBankExport, searchItems } from './item-catalog.js';
+import { itemPixels, paintItemPixels } from './item-pixels.js';
+import { defenceTypes, encounterTargets, loadTargetCatalog, preferredTargetStyle, targetSource } from './target-matchups.js';
+import { raidSupplyPlan, runePlans } from './trip-stock.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -82,7 +86,7 @@ function renderToaAdvice(parent,state,entry,planner){
     load(recommend());
     refresh();
   });
-  element(details,'small','Tracked clears · ToA: '+normalKc.toLocaleString()+' · Expert: '+expertKc.toLocaleString()+'. '+(ready?'Your tracked gear covers all three styles.':'Track a usable stab, ranged, and magic weapon before pushing raid level.'));
+  element(details,'small','Tracked clears · ToA: '+normalKc.toLocaleString()+' · Expert: '+expertKc.toLocaleString()+'. '+(ready?'Your tracked gear covers all three styles.':'Lower gear can work. Missing or untracked style switches may mean longer kills and more supplies.'));
   const selector=labelledSelect(details,'Invocation preset',[['custom','Custom'],...toaPresets.map(preset=>[
     preset.id,raidLevel(preset.ids)+' · '+preset.name
   ])],settings.preset,value=>{
@@ -90,6 +94,7 @@ function renderToaAdvice(parent,state,entry,planner){
     refresh();
   });
   const headline=element(details,'h3','');
+  const difficulty=element(details,'p','');
   const note=element(details,'p','');
   const summary=element(details,'p','');
   summary.setAttribute('role','status');
@@ -121,6 +126,8 @@ function renderToaAdvice(parent,state,entry,planner){
     const level=raidLevel(settings.ids);
     const suggested=getPreset(recommend());
     headline.textContent='Raid level '+level+' · '+raidTier(level);
+    const learning=learningDifficulty(entry,level);
+    difficulty.textContent='For new players: '+learning.label+'. '+learning.note;
     selector.value=settings.preset;
     for(const [id,toggle] of toggles)toggle.checked=settings.ids.includes(id);
     note.textContent=(getPreset(settings.preset)?.note??'Custom invocation set.')+' Recommended starting point: '+raidLevel(suggested.ids)+' · '+suggested.name+'.';
@@ -177,6 +184,7 @@ function link(parent,label,href){
   a.href=href;
   a.target='_blank';
   a.rel='noopener noreferrer';
+  return a;
 }
 function formatPercent(value){
   return (value>0?'+':'')+new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(value)+'%';
@@ -187,50 +195,103 @@ const gearSlots = [
   ['Legs',2,4],['Hands',1,5],['Feet',2,5],['Ring',3,5]
 ];
 
-function equipmentPanel(parent,style,loadout){
-  const layout=element(parent,'div','');
+function slotReadout(panel,text){
+  const readout=element(panel,'div','');
+  readout.className='slot-readout';
+  const status=element(readout,'p',text);
+  status.setAttribute('role','status');
+  const wiki=link(readout,'View item on the OSRS Wiki','');
+  wiki.hidden=true;
+  return {status,wiki};
+}
+
+function selectSlot(layout,button,readout,text,name){
+  for(const old of layout.querySelectorAll('[aria-pressed=true]'))old.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-pressed','true');
+  readout.status.textContent=text;
+  const url=itemWikiUrl(name);
+  readout.wiki.hidden=!url;
+  if(url)readout.wiki.href=url;
+  else readout.wiki.removeAttribute('href');
+}
+
+function slotItem(button,name,slot){
+  const artwork=itemPixels(name,slot);
+  if(artwork){
+    const canvas=document.createElement('canvas');
+    if(paintItemPixels(canvas,artwork)){
+      canvas.className='slot-item-icon';
+      canvas.setAttribute('aria-hidden','true');
+      button.append(canvas);
+    }
+  }
+  element(button,'span',name??'Empty').className='slot-item-name';
+}
+
+function equipmentPanel(parent,style,loadout,upgrades){
+  const panel=element(parent,'div','');
+  panel.className='slot-panel';
+  element(panel,'div','Equipment · '+styleNames[style]).className='slot-title';
+  const layout=element(panel,'div','');
   layout.className='gear-layout';
   layout.setAttribute('aria-label',styleNames[style]+' equipment');
   const equipped=new Map(loadout.map(slot=>[slot.slot,slot.item]));
-  if(style==='pickaxe'){
-    element(layout,'p',equipped.get('Tool')?.name??'Use the room’s pickaxe spawn.');
-    return;
-  }
-  for(const [slot,column,row] of gearSlots){
-    const tile=element(layout,'div','');
+  const pick=style==='pickaxe';
+  const readout=slotReadout(panel,pick?'Use the room’s pickaxe spawn if needed.':'Tap an equipment slot to inspect it.');
+  const weapon=equipped.get('Weapon')?.name;
+  for(const [slot,column,row] of pick?[['Tool',2,1]]:gearSlots){
     const item=equipped.get(slot);
-    tile.className='gear-slot'+(item?' filled':'');
-    tile.style.gridColumn=column;
-    tile.style.gridRow=row;
-    element(tile,'small',slot);
-    element(tile,'strong',item?.name??'—');
-    if(item&&!item.confirmed)element(tile,'small','Check bank');
+    const description=item?item.name+(item.confirmed?'':' · Check bank'):'Empty';
+    const button=element(layout,'button','');
+    button.type='button';
+    button.className='gear-slot'+(item?' filled':'');
+    button.style.gridColumn=column;
+    button.style.gridRow=row;
+    button.setAttribute('aria-label',slot+': '+description);
+    button.setAttribute('aria-pressed','false');
+    element(button,'small',slot);
+    slotItem(button,item?.name,slot);
+    const upgrade=upgrades.find(entry=>entry.slot===slot);
+    const reason=!item&&slot==='Ammo'?(weaponAmmo(weapon)?' · No compatible ammo tracked':' · Add an owned blessing'):
+      !item&&slot!=='Offhand'?' · No eligible owned item matched':'';
+    button.onclick=()=>selectSlot(layout,button,readout,slot+' · '+description+reason+(upgrade?' · Recommended next: '+upgrade.next:''),item?.name);
+    if(item&&(slot==='Weapon'||pick))button.onclick();
   }
 }
 
-function packingPanel(parent,items,quantities){
-  const intro=element(parent,'p','');
+function packingPanel(parent,items,quantities,loadouts){
+  const panel=element(parent,'div','');
+  panel.className='slot-panel';
+  element(panel,'div','Inventory').className='slot-title';
+  const intro=element(panel,'p','');
+  intro.className='slot-capacity';
   intro.setAttribute('role','status');
-  const preview=element(parent,'ol','');
+  const preview=element(panel,'ol','');
   preview.className='bag-grid';
   preview.setAttribute('aria-label','28 inventory slots');
+  const readout=slotReadout(panel,'Tap a packed slot to inspect it.');
+  const equipmentSlots=new Map(Object.values(loadouts).flatMap(loadout=>loadout
+    .filter(({item})=>item).map(({slot,item})=>[item.name,slot])));
   function draw(){
     preview.replaceChildren();
     const {slots,total,extra}=inventorySlots(items,quantities);
     intro.textContent=extra?total+' items planned · remove '+extra+' to fit 28 slots.':total+' of 28 slots planned';
+    intro.classList.toggle('over-capacity',extra>0);
+    readout.status.textContent='Tap a packed slot to inspect it.';
+    readout.wiki.hidden=true;
+    readout.wiki.removeAttribute('href');
     for(let i=0;i<28;i++){
       const item=slots[i];
       const tile=element(preview,'li','');
-      if(item){
-        tile.className='bag-slot filled';
-        tile.dataset.kind=item.kind;
-        tile.setAttribute('aria-label','Slot '+(i+1)+': '+item.name);
-        element(tile,'span',item.name);
-      }else{
-        tile.className='bag-slot';
-        tile.setAttribute('aria-label','Slot '+(i+1)+': Empty');
-        element(tile,'small','·');
-      }
+      tile.className='bag-slot'+(item?' filled':'');
+      tile.setAttribute('aria-label','Slot '+(i+1)+': '+(item?.name??'Empty'));
+      if(!item)continue;
+      const button=element(tile,'button','');
+      button.type='button';
+      button.setAttribute('aria-label','Inspect '+item.name+' in slot '+(i+1));
+      button.setAttribute('aria-pressed','false');
+      slotItem(button,item.name,equipmentSlots.get(item.name));
+      button.onclick=()=>selectSlot(preview,button,readout,item.name+' · '+item.kind+(item.detail?' · '+item.detail:''),item.name);
     }
   }
   const editing=element(parent,'details','');
@@ -241,11 +302,12 @@ function packingPanel(parent,items,quantities){
     const quantity=input(rows,item.name,'number');
     quantity.type='number';
     quantity.min='0';
-    quantity.max='28';
+    const limit=['Rune pouch','Rune stack'].includes(item.kind)||item.name==='Supplies bag'?1:28;
+    quantity.max=String(limit);
     quantity.step='1';
     quantity.value=quantities[item.name]??item.quantity;
     quantity.oninput=()=>{
-      quantities[item.name]=Math.max(0,Math.min(28,Math.floor(quantity.valueAsNumber)||0));
+      quantities[item.name]=Math.max(0,Math.min(limit,Math.floor(quantity.valueAsNumber)||0));
       draw();
     };
   }
@@ -278,6 +340,150 @@ function compare(parent){
   calculate();
 }
 
+const attackStats = [['stab','Stab'],['slash','Slash'],['crush','Crush'],['magic','Magic'],['ranged','Ranged']];
+const damageStats = [['str','Melee strength'],['ranged_str','Ranged strength'],['magic_str','Magic damage'],['prayer','Prayer']];
+
+function drawItemStats(parent,item){
+  const table=element(parent,'table','');
+  table.className='item-stats';
+  const row=element(element(table,'thead',''),'tr','');
+  for(const name of ['Style','Attack','Defence'])element(row,'th',name).scope='col';
+  const body=element(table,'tbody','');
+  const format=(value,suffix='')=>Number.isFinite(value)?(value>0?'+':'')+value+suffix:'—';
+  for(const [key,name] of attackStats){
+    const line=element(body,'tr','');
+    element(line,'th',name).scope='row';
+    element(line,'td',format(item.offensive[key]));
+    element(line,'td',format(item.defensive[key]));
+  }
+  const bonuses=damageStats.map(([key,name])=>name+' '+format(item.bonuses[key],key==='magic_str'?'%':''));
+  if(item.speed>0)bonuses.push('Base attack speed '+item.speed+' ticks');
+  element(parent,'p',bonuses.join(' · '));
+}
+
+export function renderItemFinder(parent,state,{commit,status,entry},open=false){
+  const panel=element(parent,'details','');
+  panel.className='gear-entry';
+  panel.open=open||Boolean(entry.query);
+  element(panel,'summary','Find items and view stats');
+  const search=input(panel,'Search the item catalog','search');
+  search.type='search';
+  search.placeholder='e.g. dragon defender, nezzy helm';
+  search.value=entry.query??'';
+  const messages=element(panel,'p','');
+  messages.setAttribute('role','status');
+  const results=element(panel,'div','');
+  results.className='item-search-results';
+  link(panel,'Equipment stats from the OSRS Wiki DPS Calculator',equipmentSource);
+  const owned=new Set(equipmentOwned(state).map(gearKey));
+  let items,error=false;
+  function draw(){
+    results.replaceChildren();
+    if(!search.value.trim()){
+      messages.textContent='';
+      return;
+    }
+    if(!items){
+      messages.textContent=error?'Item stats are temporarily unavailable. Try again or use Quick add owned gear.':'Loading item stats…';
+      return;
+    }
+    const matches=searchItems(items,search.value,gearKey);
+    messages.textContent=matches.length?'':'No equipment matched. Use Quick add owned gear for items such as Keris jewels and supplies.';
+    for(const item of matches){
+      const detail=element(results,'details','');
+      const label=[item.name,item.version].filter(Boolean).join(' · ');
+      element(detail,'summary',label+' · '+item.slot+(item.isTwoHanded?' (two-handed)':''));
+      detail.open=entry.selected===item.id;
+      detail.ontoggle=()=>{if(detail.open)entry.selected=item.id;};
+      drawItemStats(detail,item);
+      const added=owned.has(gearKey(item.name));
+      const add=action(detail,added?'Owned':'Add to owned gear',()=>{
+        commit(()=>state.owned.push(item.name),'Equipment added: '+item.name);
+        status('Added '+item.name+' to owned gear.');
+      });
+      add.disabled=added;
+    }
+  }
+  async function refresh(){
+    draw();
+    if(items||!search.value.trim())return;
+    try{items=await loadItemCatalog();}catch{error=true;}
+    if(search.isConnected)draw();
+  }
+  search.oninput=()=>{
+    entry.query=search.value;
+    entry.selected=null;
+    error=false;
+    refresh();
+  };
+  refresh();
+}
+
+export function renderBankImport(parent,state,{commit,status}){
+  const panel=element(parent,'details','');
+  panel.className='gear-entry';
+  element(panel,'summary','Import RuneLite bank');
+  element(panel,'p','Data Export: enable Include bank and Include export button in the plugin settings. Open your in-game bank, then click Export on the Bank card in the plugin sidebar.');
+  element(panel,'p','Bank Memory: in the plugin’s Saved banks tab, right-click your Current bank row and choose “Copy item data to clipboard.”');
+  const label=element(panel,'label','Bank export');
+  const paste=element(label,'textarea','');
+  paste.rows=4;
+  paste.maxLength=500000;
+  const file=input(panel,'Open bank export file','file');
+  file.type='file';
+  file.accept='.tsv,.txt,.csv,.json,text/tab-separated-values,text/plain,text/csv,application/json';
+  const summary=element(panel,'p','');
+  summary.setAttribute('role','status');
+  let items;
+  const save=action(panel,'Import bank snapshot',()=>{
+    if(!items?.length)return;
+    commit(()=>{state.bank={at:new Date().toISOString(),items};},'Bank snapshot imported: '+items.length+' item types');
+    status('Imported '+items.length+' bank item types for '+state.rsn+'.');
+  });
+  save.disabled=true;
+  function preview(){
+    items=undefined;
+    summary.textContent='';
+    if(paste.value.trim()){
+      try{
+        if(paste.value.length>paste.maxLength)throw new Error('Bank export file is too large.');
+        items=parseBankExport(paste.value);
+        summary.textContent='Ready to import '+items.length+' item types for '+state.rsn+' · '+
+          items.slice(0,4).map(item=>item.name+' × '+item.quantity.toLocaleString()).join(', ')+
+          (items.length>4?', …':'')+'. Import replaces the previous bank snapshot.';
+      }catch(error){summary.textContent=error.message;}
+    }
+    save.disabled=!items;
+  }
+  paste.oninput=preview;
+  file.onchange=async()=>{
+    const selected=file.files[0];
+    if(!selected)return;
+    try{
+      if(selected.size>paste.maxLength)throw new Error('Bank export file is too large.');
+      paste.value=await selected.text();
+      preview();
+    }catch(error){items=undefined;save.disabled=true;summary.textContent=error.message;}
+  };
+  if(!bankItems(state).length)return;
+  const saved=element(parent,'details','');
+  saved.className='gear-entry';
+  element(saved,'summary','Bank snapshot · '+bankItems(state).length+' item types');
+  element(saved,'p','Imported '+new Date(state.bank.at).toLocaleString()+'.');
+  const filter=input(saved,'Search bank quantities','search');
+  filter.type='search';
+  const list=element(saved,'ul','');
+  function showRows(){
+    list.replaceChildren();
+    const matches=bankItems(state).filter(item=>gearKey(item.name).includes(gearKey(filter.value)));
+    for(const item of matches.slice(0,30))element(list,'li',item.name+' × '+item.quantity.toLocaleString());
+    if(matches.length>30)element(list,'li','Search to narrow '+matches.length+' matching item types.');
+    if(!matches.length)element(list,'li','No matching bank items.');
+  }
+  filter.oninput=showRows;
+  showRows();
+}
+
 export function renderGearEntry(parent,state,{commit,status,catalog=[]},open=false){
   const panel=element(parent,'details','');
   panel.className='gear-entry';
@@ -292,13 +498,13 @@ export function renderGearEntry(parent,state,{commit,status,catalog=[]},open=fal
   const preview=element(panel,'p','');
   preview.setAttribute('aria-live','polite');
   const add=action(panel,'Add gear',()=>{
-    const {added,custom}=parseGearEntry(names.value,state.owned,catalog);
+    const {added,custom}=parseGearEntry(names.value,equipmentOwned(state),catalog);
     if(!added.length)return;
     commit(()=>state.owned.push(...added),'Equipment added: '+added.join(', '));
     status('Added '+added.length+' owned item'+(added.length===1?'':'s')+(custom.length?'. '+custom.length+' custom item'+(custom.length===1?' was':'s were')+' recorded. Loadout suggestions use supported gear.':'.'));
   });
   const update=()=>{
-    const {added,custom}=parseGearEntry(names.value,state.owned,catalog);
+    const {added,custom}=parseGearEntry(names.value,equipmentOwned(state),catalog);
     add.disabled=!added.length;
     preview.textContent=added.length?added.length+' new item'+(added.length===1?'':'s')+(custom.length?' · '+custom.length+' custom':'')+'.':
       names.value.trim()?'No new item names found.':'';
@@ -307,8 +513,9 @@ export function renderGearEntry(parent,state,{commit,status,catalog=[]},open=fal
   update();
 }
 
-export function renderEncounterPlanner(parent,state,planner,{commit,getState,status}){
+export function renderEncounterPlanner(parent,state,planner,{commit,getState,status,entry={}}){
   element(parent,'h2','Bosses & Raids');
+  renderItemFinder(parent,state,{commit,status,entry});
   renderGearEntry(parent,state,{commit,status});
   const catalog=bossDirectory(state.kc);
   const controls=element(parent,'div','');
@@ -335,6 +542,11 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
     element(section,'h2',entry.name);
     const kc=state.kc?.[entry.id];
     if(Number.isFinite(kc)&&kc>=0)element(section,'small',kc.toLocaleString()+' tracked completions');
+    if(!entry.id.startsWith('tombs_of_amascut')){
+      const learning=learningDifficulty(entry);
+      element(section,'strong','For new players: '+learning.label);
+      element(section,'p',learning.note);
+    }
     if(entry.tip)element(section,'p',entry.tip);
     link(section,'Encounter strategy',guideUrl(entry));
     if(entry.style==='inside'){
@@ -343,6 +555,40 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       return;
     }
 
+    const doom=entry.id==='doom_of_mokhaiotl';
+    const knownTargets=encounterTargets(planner.targetCatalog,entry);
+    const targetKeys=planner.targetKeys??={};
+    const targetKey=row=>row.id+'|'+row.version;
+    let focusedTarget=knownTargets.find(row=>targetKey(row)===targetKeys[entry.id]);
+    const combatStyles=anyStyles.concat(['stab','slash','heavy','light','air','water','fire','earth']);
+    const available=new Set(combatStyles.filter(style=>buildLoadout(state,entry.id,style)[0].item));
+    let styleChooser,defaultStyle;
+    const budgets=planner.budgets??={};
+    let budget=budgets[entry.id]??false;
+    let deeper=planner.doomDeeper??true;
+    const tier=input(section,'Loadout','select');
+    option(tier,'best','Best owned');
+    option(tier,'budget','Budget owned');
+    tier.value=budget?'budget':'best';
+    tier.onchange=()=>{budget=budgets[entry.id]=tier.value==='budget';drawLoadouts();};
+    if(doom){
+      check(section,'Pack melee and magic switches for deeper delves',deeper,checked=>{
+        deeper=planner.doomDeeper=checked;
+        drawLoadouts();
+      });
+    }
+    if(!entry.rooms&&knownTargets.length>1){
+      const targetPicker=input(section,'Phase / target','select');
+      option(targetPicker,'','Whole encounter');
+      for(const row of knownTargets)option(targetPicker,targetKey(row),[row.name,row.version].filter(Boolean).join(' · '));
+      targetPicker.value=focusedTarget?targetKey(focusedTarget):'';
+      targetPicker.onchange=()=>{
+        targetKeys[entry.id]=targetPicker.value;
+        focusedTarget=knownTargets.find(row=>targetKey(row)===targetPicker.value);
+        if(!doom&&!planner.styles[entry.id])styleChooser.value=preferredTargetStyle(focusedTarget?[focusedTarget]:knownTargets,defaultStyle,available);
+        drawLoadouts();
+      };
+    }
     let refreshRaidNotes;
     if(entry.rooms){
       if(entry.id.startsWith('chambers_of_xeric'))refreshRaidNotes=renderCoxAdvice(section,state,entry,planner);
@@ -364,10 +610,15 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       }
       refreshRaidNotes?.();
     }else{
-      const styleChooser=input(section,'Primary combat style','select');
-      for(const style of anyStyles.concat(['stab','slash','heavy']))option(styleChooser,style,styleNames[style]);
-      const preferred=entry.style==='any'?anyStyles.find(style=>buildLoadout(state,entry.id,style)[0].item)??'crush':entry.style;
-      styleChooser.value=planner.styles[entry.id]??preferred;
+      styleChooser=input(section,'Primary combat style','select');
+      for(const style of combatStyles)option(styleChooser,style,styleNames[style]);
+      const styles=entry.id==='scurrius'?['crush','ranged','magic','slash']:anyStyles;
+      const ratbane=entry.id==='scurrius'?styles.find(style=>/^Bone /.test(buildLoadout(state,entry.id,style)[0].item?.name??'')):null;
+      const preferred=entry.style==='any'?(ratbane??styles.find(style=>buildLoadout(state,entry.id,style)[0].item)??'crush'):entry.style;
+      defaultStyle=preferred;
+      const recommended=doom||['scurrius','corporeal_beast'].includes(entry.id)?preferred:
+        preferredTargetStyle(focusedTarget?[focusedTarget]:knownTargets,preferred,available);
+      styleChooser.value=planner.styles[entry.id]??recommended;
       styleChooser.onchange=()=>{planner.styles[entry.id]=styleChooser.value;drawLoadouts();};
     }
 
@@ -427,8 +678,9 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
     function drawLoadouts(){
       output.replaceChildren();
       const selected=entry.rooms?.filter(room=>planner.rooms[entry.id].has(room.name))??[];
-      const styles=entry.rooms?[...new Set(selected.flatMap(room=>room.styles))]:
-        [...new Set([planner.styles[entry.id]??section.querySelector('select').value,...(extraStyles[entry.id]??[])])];
+      const styles=doom&&deeper?[...new Set([planner.styles[entry.id]??'ranged','ranged','slash','magic'])]:
+        entry.rooms?[...new Set(selected.flatMap(room=>room.styles))]:
+        [...new Set([styleChooser.value,...(extraStyles[entry.id]??[])])];
       if(entry.rooms&&!selected.length){
         element(output,'p','Select a room to see the switches and packing list.');
         return;
@@ -436,6 +688,34 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       if(selected.length){
         const notes=element(output,'ul','');
         for(const room of selected)element(notes,'li',room.name+' · '+room.tip);
+      }
+      const sourceGroups=entry.rooms?selected.map(room=>({name:room.name,targets:encounterTargets(planner.targetCatalog,entry,room.name),styles:room.styles})):
+        [{name:entry.name,targets:focusedTarget?[focusedTarget]:knownTargets,styles}];
+      const attributesFor=style=>{
+        const relevant=sourceGroups.filter(group=>group.styles.includes(style));
+        if(!relevant.length||relevant.some(group=>!group.targets.length))return [];
+        const targets=relevant.flatMap(group=>group.targets);
+        return (targets[0].attributes??[]).filter(attribute=>targets.every(row=>row.attributes?.includes(attribute)));
+      };
+      const profiles=sourceGroups.filter(group=>group.targets.length);
+      if(profiles.length){
+        const matchups=element(output,'details','');
+        element(matchups,'summary','Target weaknesses and defences');
+        element(matchups,'p','Lower defence bonuses can help accuracy. Use the encounter strategy for protection, immunity and phase changes.');
+        for(const group of profiles){
+          if(entry.rooms)element(matchups,'h4',group.name);
+          const rows=element(matchups,'ul','');
+          for(const row of group.targets){
+            const stats=defenceTypes.filter(([id])=>Number.isFinite(row.defensive[id])).map(([id,name])=>name+' '+row.defensive[id]);
+            if(row.weakness)stats.push(row.weakness.element+' weakness '+row.weakness.severity+'%');
+            if(row.defensive.flat_armour)stats.push('flat armour '+row.defensive.flat_armour);
+            if(row.attributes?.length)stats.push('traits '+row.attributes.join(', '));
+            element(rows,'li',[row.name,row.version,...stats].filter(Boolean).join(' · '));
+          }
+        }
+        if(profiles.length<sourceGroups.length)
+          element(matchups,'p','No exact stat match for '+sourceGroups.filter(group=>!group.targets.length).map(group=>group.name).join(', ')+'. The room’s strategy still applies.');
+        link(matchups,'OSRS Wiki target data',targetSource);
       }
       if(!styles.length)element(output,'p','This room uses its own supplies.');
       if(styles.length){
@@ -445,12 +725,25 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         const selections=planner.keris??={};
         const selectedKey=selections[choiceKey]??keris?.recommended;
         const kerisItem=keris?.options.find(variant=>variant.key===selectedKey);
-        const allLoadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,entry.id,style,planner.preview,kerisItem)]));
+        const allLoadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,entry.id,style,planner.preview,kerisItem,budget,attributesFor(style))]));
         const mainStyle=styles.find(style=>style!=='pickaxe')??styles[0];
-        const planKey=entry.id+'|'+selectedRooms.join('|')+'|'+styles.join('|');
+        const planKey=entry.id+'|'+selectedRooms.join('|')+'|'+styles.join('|')+'|'+tier.value;
         const activeStyles=planner.gearStyle??={};
         const activeStyle=styles.includes(activeStyles[planKey])?activeStyles[planKey]:mainStyle;
         element(output,'h3','Gear to bring');
+        if(budget)element(output,'p','Prefers cheaper tracked gear and ammunition. Your stronger item stays selected when there is no suitable budget replacement.');
+        if(doom){
+          element(output,'p','Use ranged for the main fight. Scorching bow also works against the shield and ranged larvae. If using a Twisted bow, bring Scorching bow as the ranged demonbane switch if owned.');
+          const ranged=allLoadouts.ranged?.[0].item?.name;
+          if(ranged&&!['Scorching bow','Twisted bow'].includes(ranged))
+            element(output,'p','Your main ranged weapon needs a separate demonbane switch for the shield. Keep an appropriate answer for each larva style on deeper delves.');
+          if(deeper){
+            const melee=allLoadouts.slash?.[0].item?.name;
+            const magic=allLoadouts.magic?.[0].item?.name;
+            element(output,'p','Deeper delves · Melee larvae: '+(melee??'add a demonbane melee weapon')+
+              ' · Magic larvae: '+(magic??'add a staff that autocasts Arceuus demonbane')+'. Use Arceuus demonbane spells with the staff.');
+          }
+        }
         if(styles.length>1){
           const stylePicker=input(output,'Show equipment for','select');
           stylePicker.dataset.gearStyle='true';
@@ -462,7 +755,27 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
             output.querySelector('[data-gear-style]')?.focus();
           };
         }
-        equipmentPanel(output,activeStyle,allLoadouts[activeStyle]);
+        const chosenWeapon=allLoadouts[activeStyle][0].item;
+        const suggestions=weaponSuggestions(state,entry.id,activeStyle,chosenWeapon,attributesFor(activeStyle));
+        if(chosenWeapon)element(output,'p',(budget?'Budget pick from your gear: ':'Recommended from your gear: ')+chosenWeapon.name+(chosenWeapon.confirmed?'':' · Check bank'));
+        else element(output,'p','No matching item is tracked for this style. Use a suitable item you have or try another style.');
+        if(suggestions.reference&&suggestions.reference!==chosenWeapon?.name){
+          element(output,'p','Upgrade to compare: '+suggestions.reference+'.');
+        }
+        if(suggestions.alternatives.length)element(output,'p','Other owned options: '+suggestions.alternatives.join(', ')+'.');
+        if(suggestions.budget)element(output,'p','Lower-level option: '+suggestions.budget.name+' ('+suggestions.budget.level+' '+suggestions.budget.skill+').');
+        const upgrades=gearProgression(entry.id,activeStyle,allLoadouts[activeStyle],attributesFor(activeStyle));
+        equipmentPanel(output,activeStyle,allLoadouts[activeStyle],upgrades);
+        if(weaponAmmo(chosenWeapon?.name,entry.id,state.levels,budget)&&!allLoadouts[activeStyle].some(({slot})=>slot==='Ammo'))
+          element(output,'p','Add compatible arrows or bolts in Equipment, or import your bank to fill the ammo slot.');
+        if(upgrades.length){
+          const upgradePanel=element(output,'details','');
+          element(upgradePanel,'summary','Recommended gear progression');
+          const steps=element(upgradePanel,'ul','');
+          for(const step of upgrades){
+            element(steps,'li',step.slot+' · '+(step.current?step.current+' → ':'')+step.next+(step.note?' · '+step.note:''));
+          }
+        }
         if(keris){
           const panel=element(output,'div','');
           element(panel,'h3','Keris for this trip');
@@ -481,7 +794,7 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
             if(kerisItem.needsSocket)element(panel,'small','Fit '+kerisItem.jewel+' before the trip. Plan one fitted jewel per partisan.');
           }
         }
-        const effects=matchupEffects(entry.id,allLoadouts[activeStyle],kerisItem,selectedRooms);
+        const effects=matchupEffects(entry.id,allLoadouts[activeStyle],kerisItem,selectedRooms,attributesFor(activeStyle));
         if(effects.length){
           element(output,'h3','Matchup bonuses');
           const list=element(output,'ul','');
@@ -489,20 +802,53 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         }
         element(output,'h3','Inventory preview');
         element(output,'p','Starts with your '+styleNames[mainStyle].toLowerCase()+' setup equipped. Switches and suggested supplies use bag slots.');
+        const resupply=raidSupplyPlan(entry.id,selectedRooms);
+        const stages=planner.supplyStages??={};
+        const stage=resupply?.stages.some(([id])=>id===stages[entry.id])?stages[entry.id]:resupply?.defaultStage;
+        if(resupply?.stages.length>1){
+          const stagePicker=input(output,'Packing stage','select');
+          stagePicker.dataset.packingStage='true';
+          for(const [id,label] of resupply.stages)option(stagePicker,id,label);
+          stagePicker.value=stage;
+          stagePicker.onchange=()=>{
+            stages[entry.id]=stagePicker.value;
+            drawLoadouts();
+            output.querySelector('[data-packing-stage]')?.focus();
+          };
+        }
+        if(resupply){
+          const note=element(output,'details','');
+          element(note,'summary','Supplies obtained inside the raid');
+          for(const text of resupply.notes)element(note,'p',text);
+        }
         const packingData=planner.quantities??={};
-        const quantities=packingData[planKey]??={};
-        packingPanel(output,tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry}),quantities);
+        const quantities=packingData[planKey+'|'+(stage??'entry')]??={};
+        const runes=runePlans(state,{styles,loadouts:allLoadouts,encounter:entry,budget});
+        const supplies=tripInventory(state,{styles,loadouts:allLoadouts,primary:mainStyle,kerisItem,encounter:entry,budget,stage,runes});
+        packingPanel(output,supplies,quantities,allLoadouts);
+        if(runes.notes.length){
+          const details=element(output,'details','');
+          element(details,'summary','Spell runes and charges');
+          const list=element(details,'ul','');
+          for(const note of runes.notes)element(list,'li',note);
+          const pouch=supplies.find(item=>item.kind==='Rune pouch');
+          if(pouch)element(list,'li',pouch.name+' · '+pouch.detail);
+          for(const stack of supplies.filter(item=>item.kind==='Rune stack'))element(list,'li','Loose stack · '+stack.detail);
+        }
         element(output,'h3','Inventory checklist');
         const bag=inventoryPlan(state,entry.id,styles,selectedRooms);
         const packed=planner.packed[entry.id]??=new Set();
-        for(const row of bag.rows)check(output,row.label+' · '+row.detail,packed.has(row.label),checked=>{
+        for(const row of stage==='olm'?[]:bag.rows)check(output,row.label+' · '+row.detail,packed.has(row.label),checked=>{
           if(checked)packed.add(row.label);else packed.delete(row.label);
         });
         if(kerisItem){
           const worn=allLoadouts[mainStyle][0]?.item?.name===kerisItem.name;
           bag.prep.unshift((worn?'Equip ':'Keris switch: ')+kerisItem.name);
         }
-        for(const label of bag.prep)check(output,label,packed.has(label),checked=>{
+        const prep=(stage==='olm'||stage==='spirit')?bag.prep.filter(label=>label!=='Melee boost if you use one'&&
+          (stage!=='olm'||label!=='Teleport out or another exit plan')):bag.prep;
+        if(stage==='olm')prep.unshift('Collect raid potions before entering Great Olm');
+        for(const label of prep)check(output,label,packed.has(label),checked=>{
           if(checked)packed.add(label);else packed.delete(label);
         });
         compare(output);
@@ -515,4 +861,8 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
   };
   query.oninput=()=>{planner.search=query.value;options();};
   options();
+  if(!planner.targetCatalog)loadTargetCatalog().then(catalog=>{
+    planner.targetCatalog=catalog;
+    if(section.isConnected&&!section.contains(document.activeElement)) options();
+  }).catch(()=>{});
 }
