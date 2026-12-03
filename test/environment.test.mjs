@@ -62,7 +62,7 @@ function setupWorker(scope) {
   const opened = [];
   const owns = 'ironman-companion:' + encodeURIComponent(scope) + ':';
   const caches = {
-    keys: async () => [owns + 'v2', owns + 'v9', 'ironman-v2', 'unrelated-app'],
+    keys: async () => [owns + 'v2', owns + 'v10', 'ironman-v2', 'unrelated-app'],
     delete: async key => deleted.push(key),
     open: async key => {
       opened.push(key);
@@ -94,14 +94,14 @@ test('worker precaches each deployment and deletes only its own old cache names'
     assert.ok(worker.precached.includes(scope + 'deployment.js'));
     await worker.fire('activate');
     assert.deepEqual(worker.deleted, [worker.owns + 'v2']);
-    assert.deepEqual(worker.opened, [worker.owns + 'v9']);
+    assert.deepEqual(worker.opened, [worker.owns + 'v10']);
   }
 });
 
 test('offline navigation uses its scoped cache; remote requests and unrelated pages bypass it', async () => {
   const worker = setupWorker(live);
   assert.equal(await worker.fire('fetch', { method: 'GET', mode: 'navigate', url: live + '?code=x' }), 'cached ' + live);
-  assert.deepEqual(worker.opened, [worker.owns + 'v9']);
+  assert.deepEqual(worker.opened, [worker.owns + 'v10']);
   for (const url of [stage, development.url + '/auth/v1/token', live + 'other', new URL('/other-app/', live).href]) {
     assert.equal(worker.fire('fetch', { method: 'GET', mode: 'navigate', url }), undefined);
   }

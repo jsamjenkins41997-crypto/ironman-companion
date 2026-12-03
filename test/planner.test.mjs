@@ -102,3 +102,14 @@ test('trip preview excludes worn gear, counts nonstackable supplies, and flags o
   const cleared=inventorySlots(bag,{Karambwans:0});
   assert.ok(cleared.slots.every(item=>item.name!=='Karambwans'));
 });
+
+test('Keris can fill an empty stab slot and is not packed again if equipped',()=>{
+  const state={...account,levels:{Attack:85},owned:['Keris partisan','Jewel of the Sun']};
+  const encounter={id:'tombs_of_amascut',kind:'Raid'};
+  const plan=kerisPlan(state,encounter.id,['Wardens']);
+  const kerisItem=plan.options.find(item=>item.key===plan.recommended);
+  const stab=buildLoadout(state,encounter.id,'stab',false,kerisItem);
+  assert.equal(stab[0].item.name,'Keris partisan of the sun');
+  const bag=tripInventory(state,{styles:['stab'],loadouts:{stab},primary:'stab',kerisItem,encounter});
+  assert.equal(bag.some(item=>item.name===kerisItem.name),false);
+});

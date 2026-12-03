@@ -64,7 +64,8 @@ function renderToaAdvice(parent,state,entry,planner){
   const settings=planner.toa??={comfort:'auto',ids:null,preset:null};
   const normalKc=Math.max(0,state.kc?.tombs_of_amascut??0);
   const expertKc=Math.max(0,state.kc?.tombs_of_amascut_expert??0);
-  const ready=['stab','ranged','magic'].every(style=>buildLoadout(state,entry.id,style)[0].item);
+  const hasStab=buildLoadout(state,entry.id,'stab')[0].item||kerisPlan(state,entry.id);
+  const ready=Boolean(hasStab&&['ranged','magic'].every(style=>buildLoadout(state,entry.id,style)[0].item));
   const recommend=()=>recommendToa({kc:Math.max(normalKc,expertKc),ready,comfort:settings.comfort});
   const getPreset=id=>toaPresets.find(preset=>preset.id===id);
   function load(id){
@@ -410,8 +411,11 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       if(styles.length){
         const selectedRooms=selected.map(room=>room.name);
         const keris=kerisPlan(state,entry.id,selectedRooms);
-        let kerisItem;
-        const allLoadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,entry.id,style,planner.preview)]));
+        const choiceKey=entry.id+'|'+selectedRooms.join('|');
+        const selections=planner.keris??={};
+        const selectedKey=selections[choiceKey]??keris?.recommended;
+        const kerisItem=keris?.options.find(variant=>variant.key===selectedKey);
+        const allLoadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,entry.id,style,planner.preview,kerisItem)]));
         const mainStyle=styles.find(style=>style!=='pickaxe')??styles[0];
         const planKey=entry.id+'|'+selectedRooms.join('|')+'|'+styles.join('|');
         const activeStyles=planner.gearStyle??={};
@@ -435,10 +439,7 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
           const choice=input(panel,'Partisan or jewel to bring','select');
           option(choice,'none','Skip Keris');
           for(const variant of keris.options)option(choice,variant.key,variant.name+(variant.key===keris.recommended?' · Recommended':''));
-          const choiceKey=entry.id+'|'+selectedRooms.join('|');
-          const selections=planner.keris??={};
-          choice.value=selections[choiceKey]??keris.recommended;
-          kerisItem=keris.options.find(variant=>variant.key===choice.value);
+          choice.value=selectedKey;
           choice.onchange=()=>{
             selections[choiceKey]=choice.value;
             drawLoadouts();
@@ -467,7 +468,10 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         for(const row of bag.rows)check(output,row.label+' · '+row.detail,packed.has(row.label),checked=>{
           if(checked)packed.add(row.label);else packed.delete(row.label);
         });
-        if(kerisItem)bag.prep.unshift('Keris switch: '+kerisItem.name);
+        if(kerisItem){
+          const worn=allLoadouts[mainStyle][0]?.item?.name===kerisItem.name;
+          bag.prep.unshift((worn?'Equip ':'Keris switch: ')+kerisItem.name);
+        }
         for(const label of bag.prep)check(output,label,packed.has(label),checked=>{
           if(checked)packed.add(label);else packed.delete(label);
         });

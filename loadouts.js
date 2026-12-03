@@ -103,7 +103,7 @@ export function loggedGear(state){
   return [...new Set(log.unlocked.map(name=>catalog.get(gearKey(name))).filter(name=>name&&!owned.has(gearKey(name))))].sort();
 }
 
-export function buildLoadout(state, encounter, style, preview=false) {
+export function buildLoadout(state, encounter, style, preview=false, kerisItem=null) {
   const levels=state.levels??{};
   const confirmed=new Set(state.owned.map(gearKey));
   const possible=new Set(preview ? loggedGear(state).map(gearKey) : []);
@@ -116,7 +116,8 @@ export function buildLoadout(state, encounter, style, preview=false) {
   const level=melee.has(style)?(levels.Attack??1):spellStyle.has(style)?(levels.Magic??1):style==='pickaxe'?(levels.Mining??1):(levels.Ranged??1);
   let candidates=[...(special[encounter]?.[style]??[]),...(weapons[style]??[])];
   if(encounter==='corporeal_beast'&&style==='stab') candidates=special.corporeal_beast.stab;
-  const weapon=candidates.filter(([name,required])=>level>=required&&(!/bowfa|faerdhinen/i.test(name)||(levels.Agility??1)>=70)).map(([name])=>equipment(name)).find(Boolean);
+  const fallback=style==='stab'&&kerisItem?{name:kerisItem.name,confirmed:true}:null;
+  const weapon=candidates.filter(([name,required])=>level>=required&&(!/bowfa|faerdhinen/i.test(name)||(levels.Agility??1)>=70)).map(([name])=>equipment(name)).find(Boolean)??fallback;
   const slots=[{slot:style==='pickaxe'?'Tool':'Weapon',item:weapon??null}];
   if(style==='pickaxe') return slots;
   const bowfa=/bowfa|faerdhinen/i.test(weapon?.name??'');
@@ -262,7 +263,7 @@ export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter
       if(item&&!worn.has(item.name))add(item.name,1,item.confirmed?'Switch':'Check bank');
     }
   }
-  if(kerisItem) add(kerisItem.name,1,'Switch');
+  if(kerisItem&&!worn.has(kerisItem.name)) add(kerisItem.name,1,'Switch');
   if(styles.includes('pickaxe')&&!loadouts.pickaxe?.[0]?.item)add('Pickaxe or room spawn',1,'Check room');
   supply(['Sharks','Karambwans','Food'],styles.length>2?4:8);
   supply(['Super restore(4)','Prayer potion(4)'],4);
