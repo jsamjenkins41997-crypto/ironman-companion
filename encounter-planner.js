@@ -1,0 +1,214 @@
+import { bossDirectory, extraStyles, guideUrl, styleNames } from './encounters.js';
+import { buildLoadout, inventoryPlan, loggedGear, parseTempleLog, percentageChange, templeUrl } from './loadouts.js';
+
+const anyStyles=['crush','ranged','magic'];
+function element(parent,tag,text){
+  const item=document.createElement(tag);
+  if(text)item.textContent=text;
+  parent.append(item);
+  return item;
+}
+function input(parent,label,type){
+  const wrapper=element(parent,'label',label);
+  return element(wrapper,type==='select'?'select':'input');
+}
+function option(select,value,label){
+  const e=element(select,'option',label);
+  e.value=value;
+}
+function check(parent,label,checked,onChange){
+  const row=element(parent,'label','');
+  row.className='check-row';
+  const box=element(row,'input','');
+  box.type='checkbox';
+  box.checked=checked;
+  element(row,'span',label);
+  box.onchange=()=>onChange(box.checked);
+}
+function action(parent,label,callback){
+  const button=element(parent,'button',label);
+  button.type='button';
+  button.onclick=callback;
+  return button;
+}
+function link(parent,label,href){
+  const a=element(parent,'a',label);
+  a.href=href;
+  a.target='_blank';
+  a.rel='noopener noreferrer';
+}
+function formatPercent(value){
+  return (value>0?'+':'')+new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(value)+'%';
+}
+function compare(parent){
+  const details=element(parent,'details','');
+  element(details,'summary','Compare DPS and percentage change');
+  element(details,'p','Use the same boss phase, scaling, boosts, and prayers for both setups. Enter DPS from the calculator to compare them.');
+  link(details,'Open OSRS Wiki DPS calculator','https://dps.osrs.wiki/');
+  const form=element(details,'div','');
+  form.className='planner-controls';
+  const current=input(form,'Current setup DPS','number');
+  const upgrade=input(form,'Candidate setup DPS','number');
+  current.type=upgrade.type='number';
+  current.min=upgrade.min='0';
+  current.step=upgrade.step='any';
+  const recommendation=element(details,'strong','');
+  recommendation.className='recommendation';
+  const result=element(details,'p','');
+  result.setAttribute('role','status');
+  function calculate(){
+    const change=percentageChange(current.valueAsNumber,upgrade.valueAsNumber);
+    recommendation.textContent=change===null||change===0?'':change>0?'Recommended by DPS: candidate setup':'Recommended by DPS: current setup';
+    result.textContent=change===null?'Enter a current DPS greater than zero and a candidate DPS.':
+      upgrade.valueAsNumber.toLocaleString()+' total DPS per player · '+formatPercent(change)+' vs. current setup';
+  }
+  current.oninput=upgrade.oninput=calculate;
+  calculate();
+}
+
+export function renderEncounterPlanner(parent,state,planner,{commit,getState,status}){
+  element(parent,'h2','Bosses & Raids');
+  const catalog=bossDirectory(state.kc);
+  const controls=element(parent,'div','');
+  controls.className='planner-controls';
+  const query=input(controls,'Find an encounter','search');
+  query.type='search';
+  query.value=planner.search??'';
+  const select=input(controls,'Encounter','select');
+  const section=element(parent,'section','');
+  section.className='encounter';
+
+  function options(){
+    select.replaceChildren();
+    const results=catalog.filter(e=>e.name.toLowerCase().includes(query.value.trim().toLowerCase()));
+    for(const item of results) option(select,item.id,item.name+(item.kind==='Raid'?' · Raid':''));
+    select.disabled=!results.length;
+    const current=results.find(e=>e.id===planner.encounter)??results[0];
+    if(current)select.value=current.id;
+    renderEntry(current);
+  }
+  function renderEntry(entry){
+    section.replaceChildren();
+    if(!entry){element(section,'p','No encounters match this search.'); return;}
+    element(section,'h2',entry.name);
+    const kc=state.kc?.[entry.id];
+    if(Number.isFinite(kc)&&kc>=0)element(section,'small',kc.toLocaleString()+' tracked completions');
+    if(entry.tip)element(section,'p',entry.tip);
+    link(section,'Encounter strategy',guideUrl(entry));
+    if(entry.style==='inside'){
+      element(section,'h3','Gear and inventory');
+      element(section,'p','Follow the encounter’s preparation rules and bring any permitted tools listed in the guide.');
+      return;
+    }
+
+    if(entry.rooms){
+      const roomGroup=element(section,'fieldset','');
+      element(roomGroup,'legend','Select rooms for your trip');
+      const roomList=element(roomGroup,'div','');
+      roomList.className='planner-room-list';
+      const chosen=planner.rooms[entry.id]??=new Set([entry.rooms[0].name]);
+      for(const room of entry.rooms)check(roomList,room.name,chosen.has(room.name),checked=>{
+        if(checked)chosen.add(room.name);else chosen.delete(room.name);
+        drawLoadouts();
+      });
+    }else{
+      const styleChooser=input(section,'Primary combat style','select');
+      for(const style of anyStyles.concat(['stab','slash','heavy']))option(styleChooser,style,styleNames[style]);
+      const preferred=entry.style==='any'?anyStyles.find(style=>buildLoadout(state,entry.id,style)[0].item)??'crush':entry.style;
+      styleChooser.value=planner.styles[entry.id]??preferred;
+      styleChooser.onchange=()=>{planner.styles[entry.id]=styleChooser.value;drawLoadouts();};
+    }
+
+    const gearOptions=element(section,'details','');
+    element(gearOptions,'summary','Collection log and currently owned gear');
+    element(gearOptions,'p','A collection log shows what you received. Confirm gear you still have before treating it as available.');
+    const temple=action(gearOptions,'Refresh TempleOSRS log',async()=>{
+      temple.disabled=true;
+      status('Reading the TempleOSRS collection log…');
+      try{
+        const response=await fetch(templeUrl(state.rsn),{signal:AbortSignal.timeout(12000)});
+        if(!response.ok)throw Error('TempleOSRS returned '+response.status);
+        saveLog(await response.json());
+      }catch(error){
+        status('TempleOSRS could not be read in this browser. Open the JSON link and import its response. '+error.message);
+      }finally{temple.disabled=false;}
+    });
+    link(gearOptions,'Open this account’s TempleOSRS JSON',templeUrl(state.rsn));
+    const importFile=input(gearOptions,'Import TempleOSRS JSON','file');
+    importFile.type='file';
+    importFile.accept='.json,application/json';
+    importFile.onchange=async()=>{
+      try{if(importFile.files[0])saveLog(JSON.parse(await importFile.files[0].text()));}
+      catch(error){status(error.message);}
+    };
+    function saveLog(payload){
+      const log=parseTempleLog(payload,state.rsn);
+      if(getState()!==state)return;
+      commit(()=>{state.collectionLog=log;},'Imported collection log for '+state.rsn);
+      status(log.unlocked.length.toLocaleString()+' collection-log unlocks imported.');
+    }
+    const unconfirmed=loggedGear(state);
+    if(unconfirmed.length){
+      check(gearOptions,'Preview unconfirmed collection-log gear',planner.preview,checked=>{
+        planner.preview=checked;
+        drawLoadouts();
+      });
+      const items=element(gearOptions,'div','');
+      items.className='planner-room-list';
+      for(const name of unconfirmed)check(items,'Confirm owned: '+name,false,checked=>{
+        if(checked)commit(()=>state.owned.push(name),'Equipment confirmed from log: '+name);
+      });
+    }else{
+      element(gearOptions,'p',state.collectionLog?'No unconfirmed tracked gear in this log.':'Import the log to see gear you can review.');
+    }
+    const output=element(section,'div','');
+    drawLoadouts();
+
+    function drawLoadouts(){
+      output.replaceChildren();
+      const selected=entry.rooms?.filter(room=>planner.rooms[entry.id].has(room.name))??[];
+      const styles=entry.rooms?[...new Set(selected.flatMap(room=>room.styles))]:
+        [...new Set([planner.styles[entry.id]??section.querySelector('select').value,...(extraStyles[entry.id]??[])])];
+      if(entry.rooms&&!selected.length){
+        element(output,'p','Select a room to see the switches and packing list.');
+        return;
+      }
+      if(selected.length){
+        const notes=element(output,'ul','');
+        for(const room of selected)element(notes,'li',room.name+' · '+room.tip);
+      }
+      element(output,'h3','Gear to bring');
+      const cards=element(output,'div','');
+      cards.className='grid';
+      for(const style of styles){
+        const card=element(cards,'article','');
+        element(card,'h3',styleNames[style]);
+        const slots=element(card,'dl','');
+        slots.className='loadout-slots';
+        for(const {slot,item} of buildLoadout(state,entry.id,style,planner.preview)){
+          element(slots,'dt',slot);
+          element(slots,'dd',item?item.name+(item.confirmed?'':' · Check bank'):'No usable item found in tracked gear');
+        }
+      }
+      if(!styles.length)element(output,'p','This room uses its own supplies.');
+      if(styles.length){
+        element(output,'h3','Inventory checklist');
+        const bag=inventoryPlan(state,entry.id,styles,selected.map(room=>room.name));
+        const packed=planner.packed[entry.id]??=new Set();
+        for(const row of bag.rows)check(output,row.label+' · '+row.detail,packed.has(row.label),checked=>{
+          if(checked)packed.add(row.label);else packed.delete(row.label);
+        });
+        for(const label of bag.prep)check(output,label,packed.has(label),checked=>{
+          if(checked)packed.add(label);else packed.delete(label);
+        });
+        compare(output);
+      }
+    }
+  }
+  select.onchange=()=>{
+    planner.encounter=select.value;
+    renderEntry(catalog.find(item=>item.id===planner.encounter));
+  };
+  query.oninput=()=>{planner.search=query.value;options();};
+  options();
+}

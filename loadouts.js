@@ -1,0 +1,168 @@
+export const xpAtLevel = level => {
+  let total = 0;
+  for(let n=1;n<level;n++) total += Math.floor(n + 300 * 2 ** (n / 7));
+  return Math.floor(total / 4);
+};
+
+export function skillProgress(level, experience, target) {
+  const goal = xpAtLevel(target);
+  const current = Math.max(xpAtLevel(level || 1), experience || 0);
+  return { percent: goal ? Math.min(100, 100 * current / goal) : 100, remaining:Math.max(0,goal-current) };
+}
+
+// Ordered candidates within a style. These are matchup presets, not a combat simulator.
+const weapons = {
+  stab:[["Osmumten's fang",82],['Ghrazi rapier',80],['Dragon hunter lance',78],['Zamorakian hasta',70],['Dragon sword',60],['Rune sword',40],['Steel sword',5],['Bronze sword',1]],
+  slash:[['Scythe of vitur',80],['Soulreaper axe',80],['Noxious halberd',80],['Blade of saeldor',80],['Abyssal tentacle',75],['Abyssal whip',70],['Zombie axe',65],['Dragon scimitar',60],['Rune scimitar',40],['Adamant scimitar',30],['Mithril scimitar',20],['Steel scimitar',5],['Bronze sword',1]],
+  crush:[['Inquisitor’s mace',80],['Dual macuahuitl',75],['Zombie axe',65],['Dragon mace',60],['Glacial temotli',55],['Rune mace',40],['Adamant mace',30],['Steel mace',5],['Bronze mace',1]],
+  ranged:[['Corrupted Bowfa',80],['Bow of faerdhinen',80],['Toxic blowpipe',75],['Scorching bow',77],['Rune crossbow',61],['Magic shortbow (i)',50],['Magic shortbow',50],['Yew shortbow',40],['Maple shortbow',30],['Oak shortbow',5],['Shortbow',1]],
+  heavy:[['Dragon hunter crossbow',70],['Zaryte crossbow',80],['Armadyl crossbow',70],['Dragon crossbow',64],['Rune crossbow',61],['Adamant crossbow',46],['Steel crossbow',31]],
+  magic:[["Tumeken's shadow",85],['Sanguinesti staff',82],['Eye of Ayak',75],['Trident of the swamp',78],['Trident of the seas',75],["Warped sceptre",62],['Iban’s staff (u)',50],['Mystic fire staff',40],['Staff of fire',1],['Staff of air',1]],
+  fire:[['Harmonised nightmare staff',82],['Mystic fire staff',40],['Fire battlestaff',30],['Staff of fire',1]],
+  earth:[['Harmonised nightmare staff',82],['Mystic earth staff',40],['Earth battlestaff',30],['Staff of earth',1]],
+  freeze:[['Kodai wand',80],['Ancient sceptre',70],['Ancient staff',50]],
+  pickaxe:[['Crystal pickaxe',71],['Dragon pickaxe',61],['Rune pickaxe',41],['Adamant pickaxe',31],['Iron pickaxe',1]]
+};
+
+const armour = {
+ melee:{Head:['Torva full helm','Helm of neitiznot','Berserker helm','Rune full helm'],Body:['Torva platebody','Oathplate chestplate','Bandos chestplate','Blood Moon chestplate','Fighter torso','Rune platebody'],Legs:['Torva platelegs','Oathplate legs','Oathplate legplates','Bandos tassets','Blood Moon tassets','Rune platelegs'],Neck:['Amulet of rancour','Amulet of torture','Amulet of fury','Amulet of strength'],Cape:['Infernal cape','Fire cape','Ardougne cloak 1'],Hands:['Ferocious gloves','Barrows gloves','Combat bracelet'],Feet:['Primordial boots','Dragon boots','Climbing boots'],Ring:['Ultor ring','Berserker ring (i)'],Offhand:['Avernic defender','Dragon defender','Rune defender','Rune kiteshield']},
+ ranged:{Head:['Masori mask','Blessed coif','Black d’hide coif'],Body:['Masori body','Blessed d’hide body','Black d’hide body','Red d’hide body','Green d’hide body','Leather body'],Legs:['Masori chaps','Blessed chaps','Black d’hide chaps','Red d’hide chaps','Green d’hide chaps','Leather chaps'],Neck:['Necklace of anguish','Amulet of fury','Amulet of glory'],Cape:["Dizana's quiver","Ava’s assembler","Ava’s accumulator","Ava’s attractor"],Hands:['Barrows gloves','Black d’hide vambraces'],Offhand:['Twisted buckler','Odium ward','Book of law']},
+ magic:{Head:['Ancestral hat','Virtus mask','Ahrim’s hood','Mystic hat','Blue wizard hat'],Body:['Ancestral robe top','Virtus robe top','Ahrim’s robetop','Mystic robe top','Blue wizard robe'],Legs:['Ancestral robe bottom','Virtus robe bottom','Ahrim’s robeskirt','Mystic robe bottom'],Neck:['Occult necklace','Amulet of fury','Amulet of magic'],Cape:['Imbued god cape','God cape'],Hands:['Tormented bracelet','Confliction gauntlets','Barrows gloves'],Offhand:["Elidinis’ ward (f)","Elidinis’ ward","Malediction ward","Mage’s book","Book of the dead"]}
+};
+const special = {
+  scurrius:{crush:[['Bone mace',50]],ranged:[['Bone shortbow',50]],magic:[['Bone staff',50]]},
+  corporeal_beast:{stab:[['Zamorakian spear',70],['Dragon spear',60],['Rune spear',40]]},
+  vorkath:{heavy:[['Dragon hunter crossbow',70]],stab:[['Dragon hunter lance',78]]},
+  tztok_jad:{ranged:[['Twisted bow',85]]},tzkal_zuk:{ranged:[['Twisted bow',85]]},
+  commander_zilyana:{ranged:[['Twisted bow',85]]},phantom_muspah:{ranged:[['Twisted bow',85]]},
+  yama:{slash:[['Emberlight',77],['Arclight',75]],magic:[['Purging staff',77]]},
+  skotizo:{slash:[['Emberlight',77],['Arclight',75]]},
+  maggot_king:{crush:[['Scythe of vitur',80]]}
+};
+const normalise = name => String(name).toLowerCase().replace(/[’‘']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const gearKey = name => ({'corrupted bow of faerdhinen':'corrupted bowfa','avernic defender l':'avernic defender'}[normalise(name)]??normalise(name));
+const melee = new Set(['stab','slash','crush']);
+const spellStyle = new Set(['magic','fire','earth','freeze']);
+const crystal = ['Crystal helm','Crystal body','Crystal legs'];
+const twoHanded = name => /scythe|soulreaper|halberd|bowfa|faerdhinen|blowpipe|shortbow|scorching bow|twisted bow|tumeken|macuahuitl|spear|temotli/i.test(name);
+const armourLevels = {
+  'Torva full helm':80,'Torva platebody':80,'Torva platelegs':80,
+  'Oathplate chestplate':78,'Oathplate legplates':78,'Oathplate legs':78,
+  'Bandos chestplate':65,'Bandos tassets':65,'Rune platebody':40,'Rune platelegs':40,'Rune full helm':40,
+  'Crystal helm':70,'Crystal body':70,'Crystal legs':70,'Dragon defender':60,'Avernic defender':70,'Rune defender':40,'Masori mask':30,'Masori body':30,'Masori chaps':30,
+  'Black d’hide body':40,'Green d’hide body':40,'Ancestral hat':65,'Ancestral robe top':65,'Ancestral robe bottom':65,
+  'Virtus mask':75,'Virtus robe top':75,'Virtus robe bottom':75,'Mystic robe top':20,'Mystic robe bottom':20,'Mystic hat':20
+};
+
+export const gearCatalog = [...new Set([
+  ...Object.values(weapons).flat().map(([name])=>name),
+  ...Object.values(special).flatMap(styles=>Object.values(styles).flat().map(([name])=>name)),
+  ...Object.values(armour).flatMap(slots=>Object.values(slots).flat()),...crystal,
+  'Tortugan shield','Anti-dragon shield','Dragonfire shield','Dragonfire ward','Salve amulet(e)','Salve amulet(ei)'
+])].sort((a,b)=>a.localeCompare(b));
+
+export function percentageChange(baseline, candidate) {
+  return Number.isFinite(baseline) && baseline > 0 && Number.isFinite(candidate) && candidate >= 0 ?
+    100 * (candidate - baseline) / baseline : null;
+}
+
+export function templeUrl(rsn) {
+  const params=new URLSearchParams({player:rsn,categories:'all',onlyitems:'1',includenames:'1'});
+  return 'https://templeosrs.com/api/collection-log/player_collection_log.php?'+params;
+}
+
+export function parseTempleLog(payload, rsn) {
+  const data=payload?.data;
+  if (!data?.items || typeof data.items !== 'object') throw Error('No TempleOSRS collection log was returned.');
+  const player=data.player_name_with_capitalization??data.player;
+  if (!player || normalise(player)!==normalise(rsn)) throw Error('This log is for a different account.');
+  const unlocked=new Map();
+  function read(items){
+    for(const item of Object.values(items)){
+      if(!item||typeof item!=='object')continue;
+      if(typeof item.name==='string'){
+        if(item.count==null||Number(item.count)>0)unlocked.set(gearKey(item.name),item.name);
+      }else if(!('id' in item)){
+        read(item);
+      }
+    }
+  }
+  read(data.items);
+  if (!unlocked.size && Number(data.total_collections_in_response)>0) throw Error('TempleOSRS did not include item names. Import a response with includenames=1.');
+  return {rsn,unlocked:[...unlocked.values()],checked:data.last_checked??null};
+}
+
+export function loggedGear(state){
+  const log=state.collectionLog;
+  if (!log || normalise(log.rsn)!==normalise(state.rsn)) return [];
+  const catalog=new Map(gearCatalog.map(name=>[gearKey(name),name]));
+  const owned=new Set(state.owned.map(gearKey));
+  return [...new Set(log.unlocked.map(name=>catalog.get(gearKey(name))).filter(name=>name&&!owned.has(gearKey(name))))].sort();
+}
+
+export function buildLoadout(state, encounter, style, preview=false) {
+  const levels=state.levels??{};
+  const confirmed=new Set(state.owned.map(gearKey));
+  const possible=new Set(preview ? loggedGear(state).map(gearKey) : []);
+  const equipment = name => {
+    if (confirmed.has(gearKey(name))) return {name, confirmed:true};
+    if (possible.has(gearKey(name))) return {name, confirmed:false};
+    return null;
+  };
+  const group=melee.has(style)?'melee':spellStyle.has(style)?'magic':'ranged';
+  const level=melee.has(style)?(levels.Attack??1):spellStyle.has(style)?(levels.Magic??1):style==='pickaxe'?(levels.Mining??1):(levels.Ranged??1);
+  let candidates=[...(special[encounter]?.[style]??[]),...(weapons[style]??[])];
+  if(encounter==='corporeal_beast'&&style==='stab') candidates=special.corporeal_beast.stab;
+  const weapon=candidates.filter(([name,required])=>level>=required&&(!/bowfa|faerdhinen/i.test(name)||(levels.Agility??1)>=70)).map(([name])=>equipment(name)).find(Boolean);
+  const slots=[{slot:style==='pickaxe'?'Tool':'Weapon',item:weapon??null}];
+  if(style==='pickaxe') return slots;
+  const bowfa=/bowfa|faerdhinen/i.test(weapon?.name??'');
+  for(const [slot,options] of Object.entries(armour[group])){
+    if(slot==='Offhand'&&twoHanded(weapon?.name??''))continue;
+    let choices=options;
+    if(bowfa&&['Head','Body','Legs'].includes(slot)) choices=[crystal[['Head','Body','Legs'].indexOf(slot)],...options];
+    if(slot==='Offhand'&&['king_black_dragon','vorkath'].includes(encounter))choices=['Dragonfire ward','Dragonfire shield','Anti-dragon shield',...choices];
+    if(slot==='Offhand'&&encounter==='shellbane_gryphon')choices=['Tortugan shield',...choices];
+    if(slot==='Neck'&&['barrows_chests','vorkath'].includes(encounter)&&style!=='magic') choices=['Salve amulet(ei)',...choices];
+    const item=choices.filter(name=>{
+      if((levels.Defence??1)<(armourLevels[name]??1)) return false;
+      if(name.startsWith('Masori')&&(levels.Ranged??1)<80) return false;
+      if(crystal.includes(name)&&(levels.Agility??1)<50) return false;
+      if(name==='Avernic defender'&&(levels.Attack??1)<70) return false;
+      if(name==='Dragon defender'&&(levels.Attack??1)<60) return false;
+      if(name==='Rune defender'&&(levels.Attack??1)<40) return false;
+      return true;
+    }).map(equipment).find(Boolean);
+    if(item) slots.push({slot,item});
+  }
+  return slots;
+}
+
+const stockGroups=[
+  ['Food',['Sharks','Karambwans']],
+  ['Prayer restoration',['Super restore(4)','Prayer potion(4)']],
+  ['Healing potions',['Saradomin brew(4)']]
+];
+const protection={
+  zulrah:'Antivenom or another venom plan',vorkath:'Dragonfire protection and Crumble Undead runes',
+  king_black_dragon:'Dragonfire protection',kreearra:'Check your tanking and healing supplies',
+  kril_tsutsaroth:'Antipoison',scorpia:'Antipoison',kalphite_queen:'Antipoison if needed'
+};
+export function inventoryPlan(state, id, styles, roomNames=[]) {
+  const rows=stockGroups.map(([label,names])=>{
+    const tracked=names.filter(name=>Object.hasOwn(state.supplies??{},name));
+    return {label,detail:tracked.length?tracked.map(name=>name+' × '+state.supplies[name].toLocaleString()).join(' · '):'Check bank stock'};
+  });
+  const prep=new Set(['Teleport out or another exit plan']);
+  if(styles.some(style=>melee.has(style)))prep.add('Melee boost if you use one');
+  if(styles.includes('ranged')||styles.includes('heavy'))prep.add('Compatible ammo or weapon charges, if required');
+  if(styles.some(style=>spellStyle.has(style)))prep.add('Runes or charges for your chosen spellbook and weapon');
+  if(styles.includes('fire'))prep.add('Fire spell runes and the Standard spellbook');
+  if(styles.includes('earth'))prep.add('Earth spell runes and the Standard spellbook');
+  if(styles.includes('freeze'))prep.add('Ancient Magicks freeze runes');
+  if(styles.includes('pickaxe'))prep.add('Pickaxe for Guardians, or use the room spawn');
+  if(roomNames.some(room=>/Vespula|Shamans/i.test(room)))prep.add('Antipoison and extra prayer restoration as needed for the selected room');
+  if(/chambers_of_xeric|commander_zilyana/.test(id))prep.add('Stamina or another run-energy plan');
+  if(protection[id])prep.add(protection[id]);
+  return {rows,prep:[...prep]};
+}
