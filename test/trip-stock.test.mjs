@@ -70,6 +70,12 @@ test('Olm packs raid potions and switches while CoX entry uses bank supplies',()
   assert.ok(olm.some(item=>item.name==='Stamina potion(4)'));
   assert.ok(olm.some(item=>item.name==='Trident of the seas'));
   assert.ok(!olm.some(item=>/shark|super strength|ranging potion|super restore/i.test(item.name)));
+  const extraSwitches=Array.from({length:20},(_,i)=>({slot:'Body',item:{name:'Switch '+i,confirmed:true}}));
+  const tighter=tripInventory(state,{...options,stage:'olm',loadouts:{
+    ...options.loadouts,magic:[...options.loadouts.magic,...extraSwitches]
+  }});
+  assert.ok(inventorySlots(tighter).total<=28);
+  assert.ok(tighter.some(item=>item.name==='Overload (+)'));
   const toa=tripInventory(state,{...options,stage:'spirit',encounter:{id:'tombs_of_amascut',kind:'Raid'}});
   assert.equal(toa.find(item=>item.name==='Supplies bag')?.quantity,1);
 });

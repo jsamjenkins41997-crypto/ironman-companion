@@ -1,7 +1,8 @@
 import { bankItems, equipmentOwned } from './item-catalog.js';
 
 const stockKey=name=>String(name).toLowerCase().replace(/[’']/g,'')
-  .replace(/\s+(?=\()/g,'').replace(/ (runes|darts)$/,match=>match.slice(0,-1)).trim();
+  .replace(/\s+(?=\()/g,'').replace(/ (runes|darts)$/,match=>match.slice(0,-1))
+  .replace(/^zulrahs scales$/,'zulrahs scale').trim();
 const aliases=new Map([
   ['sharks','shark'],['karambwans','cooked karambwan'],['stamina(4)','stamina potion(4)'],
   ['super combat(4)','super combat potion(4)'],['zulrah scales','zulrahs scale']

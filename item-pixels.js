@@ -165,9 +165,9 @@ const matches = [
   [/amulet|necklace/, 'amulet'], [/\bring\b/, 'ring'], [/chestplate|platebody|robe top|hide body|torso/, 'body'],
   [/platelegs|legplates|tassets|robe bottom|chaps|skirt|crystal legs/, 'legs'],
   [/boots|treads/, 'boots'], [/gloves|bracelet|gauntlets|vambraces/, 'hands'],
-  [/shark/, 'shark'], [/karambwan/, 'fish'], [/brew|ranging potion|super combat/, 'flask'],
-  [/restore|potion|stamina|super attack|super strength/, 'potion'], [/teleport/, 'exit'],
-  [/blessing/, 'scroll'], [/ammo|bolts?|arrows?|darts?/, 'ammo'], [/runes|pouch/, 'pouch'], [/pickaxe/, 'polearm']
+  [/shark/, 'shark'], [/karambwan/, 'fish'], [/brew|ranging potion|super combat|xeric.s aid/, 'flask'],
+  [/restore|potion|stamina|super attack|super strength|revitalisation|overload|prayer enhance/, 'potion'], [/teleport/, 'exit'],
+  [/blessing/, 'scroll'], [/ammo|bolts?|arrows?|darts?/, 'ammo'], [/runes?|pouch|supplies bag/, 'pouch'], [/pickaxe/, 'polearm']
 ];
 const palettes = [
   [/abyssal whip|abyssal tentacle/, ['#231622','#753748','#bc596d','#d2a08a']],
@@ -176,8 +176,10 @@ const palettes = [
   [/rune defender|crystal|prayer potion|breaching/, ['#172b34','#386b7d','#79bac5','#dfd0ae']],
   [/shark/, ['#1b2430','#54677e','#a0b8c3','#cbe4df']],
   [/karambwan|super attack|toxic|corrupt/, ['#222b23','#506a42','#95ad63','#ded0a6']],
-  [/restore|amascut|purging/, ['#271d35','#73518a','#b784c7','#e1cda9']],
-  [/brew|masori|jewel of the sun/, ['#302719','#996c37','#e7b758','#f1dfab']],
+  [/restore|amascut|purging|revitalisation/, ['#271d35','#73518a','#b784c7','#e1cda9']],
+  [/overload/, ['#211e24','#4b414d','#797080','#ded0a6']],
+  [/prayer enhance/, ['#222f24','#4b6946','#b1ca83','#e1d3b4']],
+  [/brew|masori|jewel of the sun|xeric.s aid/, ['#302719','#996c37','#e7b758','#f1dfab']],
   [/ranging potion|stamina|fire cape/, ['#332122','#a35d39','#e59256','#e9d3a9']],
   [/whip|fang|bone|bronze/, ['#25232a','#79634e','#c8ae79','#e8d6b1']]
 ];

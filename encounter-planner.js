@@ -845,7 +845,8 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
           const worn=allLoadouts[mainStyle][0]?.item?.name===kerisItem.name;
           bag.prep.unshift((worn?'Equip ':'Keris switch: ')+kerisItem.name);
         }
-        const prep=(stage==='olm'||stage==='spirit')?bag.prep.filter(label=>label!=='Melee boost if you use one'):bag.prep;
+        const prep=(stage==='olm'||stage==='spirit')?bag.prep.filter(label=>label!=='Melee boost if you use one'&&
+          (stage!=='olm'||label!=='Teleport out or another exit plan')):bag.prep;
         if(stage==='olm')prep.unshift('Collect raid potions before entering Great Olm');
         for(const label of prep)check(output,label,packed.has(label),checked=>{
           if(checked)packed.add(label);else packed.delete(label);

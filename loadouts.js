@@ -480,13 +480,20 @@ export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter
   }
   if(kerisItem&&!worn.has(kerisItem.name)) add(kerisItem.name,1,'Switch');
   if(styles.includes('pickaxe')&&!loadouts.pickaxe?.[0]?.item)add('Pickaxe or room spawn',1,'Check room');
+  const runeDetail=entry=>entry.count.toLocaleString()+' '+entry.name+(entry.count===1?'':'s')+
+    (entry.verified?'':' (check stock)');
+  if(runes.pouch&&runes.inside.length)add(runes.pouch,1,'Rune pouch',runes.inside.map(runeDetail).join(' · '));
+  for(const stack of runes.outside)add(stack.name,1,'Rune stack',runeDetail(stack));
   const olm=encounter.id.startsWith('chambers_of_xeric')&&stage==='olm';
   const spirit=encounter.id.startsWith('tombs_of_amascut')&&stage==='spirit';
   if(olm){
     add('Overload (+)',1,'Raid supply','Get from a room drop or prepare before entering Olm.');
     add('Prayer enhance (+)',1,'Raid supply','Get from a room drop or prepare inside the raid.');
-    add('Revitalisation (+)',3,'Raid supply');
-    add('Xeric’s aid (+)',7,'Raid supply');
+    supply(doseOrder(['Stamina potion']),1);
+    const space=Math.max(0,28-[...items.values()].reduce((sum,item)=>sum+item.quantity,0));
+    const restores=Math.min(3,Math.ceil(space/3));
+    add('Revitalisation (+)',restores,'Raid supply');
+    add('Xeric’s aid (+)',Math.min(7,space-restores),'Raid supply');
   }else if(spirit){
     add('Supplies bag',1,'Raid supply','Open the Helpful Spirit’s bag. Contents depend on your pack and raid settings.');
   }
@@ -506,11 +513,7 @@ export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter
     if(rangedSets.some(set=>weaponAmmo(set[0]?.item?.name,encounter.id,state.levels)&&!set.some(({slot})=>slot==='Ammo')))
       add('Compatible ammo',1,'Check bank');
   }
-  const runeDetail=entry=>entry.count.toLocaleString()+' '+entry.name+(entry.count===1?'':'s')+
-    (entry.verified?'':' (check stock)');
-  if(runes.pouch&&runes.inside.length)add(runes.pouch,1,'Rune pouch',runes.inside.map(runeDetail).join(' · '));
-  for(const stack of runes.outside)add(stack.name,1,'Rune stack',runeDetail(stack));
-  if(encounter.id.startsWith('chambers_of_xeric'))supply(doseOrder(['Stamina potion']),1);
+  if(!olm&&encounter.id.startsWith('chambers_of_xeric'))supply(doseOrder(['Stamina potion']),1);
   if([doom,'zulrah','vorkath'].includes(encounter.id))supply(doseOrder(['Extended anti-venom+','Anti-venom+','Anti-venom']),1);
   if(['vorkath','king_black_dragon'].includes(encounter.id))
     supply(doseOrder(['Extended super antifire','Super antifire potion','Extended antifire','Antifire potion']),1);
@@ -519,7 +522,7 @@ export function tripInventory(state,{styles,loadouts,primary,kerisItem,encounter
   const exits=['Teleport to house','Varrock teleport','Lumbridge teleport','Falador teleport','Camelot teleport',
     'Ring of dueling(8)','Ring of dueling(7)','Ring of dueling(6)','Ring of dueling(5)','Ring of dueling(4)',
     'Ring of dueling(3)','Ring of dueling(2)','Ring of dueling(1)','Royal seed pod'];
-  add(exits.find(name=>stock(name)>0)??'Teleport out',1,'Exit');
+  if(!olm)add(exits.find(name=>stock(name)>0)??'Teleport out',1,'Exit');
   return [...items.values()];
 }
 
