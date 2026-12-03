@@ -1,3 +1,5 @@
+import { equipmentOwned } from './item-catalog.js';
+
 export const xpAtLevel = level => {
   let total = 0;
   for(let n=1;n<level;n++) total += Math.floor(n + 300 * 2 ** (n / 7));
@@ -129,7 +131,7 @@ export function loggedGear(state){
   const log=state.collectionLog;
   if (!log || normalise(log.rsn)!==normalise(state.rsn)) return [];
   const catalog=new Map(gearCatalog.map(name=>[gearKey(name),name]));
-  const owned=new Set(state.owned.map(gearKey));
+  const owned=new Set(equipmentOwned(state).map(gearKey));
   return [...new Set(log.unlocked.map(name=>catalog.get(gearKey(name))).filter(name=>name&&!owned.has(gearKey(name))))].sort();
 }
 
@@ -153,7 +155,7 @@ function meetsWeaponRequirements([name,required],requirements){
 export function weaponSuggestions(state,encounter,style,selectedItem){
   const candidates=weaponCandidates(encounter,style);
   const requirements=weaponRequirements(state,style);
-  const owned=new Set(state.owned.map(gearKey));
+  const owned=new Set(equipmentOwned(state).map(gearKey));
   const reference=candidates[0]?.[0]??null;
   const seen=new Set([gearKey(selectedItem?.name??'')]);
   const alternatives=[];
@@ -170,7 +172,7 @@ export function weaponSuggestions(state,encounter,style,selectedItem){
 
 export function buildLoadout(state, encounter, style, preview=false, kerisItem=null) {
   const levels=state.levels??{};
-  const confirmed=new Set(state.owned.map(gearKey));
+  const confirmed=new Set(equipmentOwned(state).map(gearKey));
   const possible=new Set(preview ? loggedGear(state).map(gearKey) : []);
   const equipment = name => {
     if (confirmed.has(gearKey(name))) return {name, confirmed:true};
@@ -228,7 +230,7 @@ export function kerisPlan(state,id,roomNames=[]) {
   const toa = id==='tombs_of_amascut'||id==='tombs_of_amascut_expert';
   if (!toa&&id!=='kalphite_queen') return null;
   const level=state.levels?.Attack??1;
-  const owned=new Set(state.owned.map(gearKey));
+  const owned=new Set(equipmentOwned(state).map(gearKey));
   const has=name=>owned.has(gearKey(name));
   const canFit=has(partisan);
   const options=[];
@@ -411,3 +413,4 @@ export function gearProgression(encounter,style,loadout){
     return [{slot,current,next,note}];
   });
 }
+

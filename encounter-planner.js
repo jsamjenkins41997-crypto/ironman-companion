@@ -1,5 +1,6 @@
 import { bossDirectory, extraStyles, guideUrl, learningDifficulty, styleNames } from './encounters.js';
-import { buildLoadout, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponSuggestions } from './loadouts.js';
+import { buildLoadout, gearKey, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponSuggestions } from './loadouts.js';
+import { bankItems, equipmentOwned, equipmentSource, loadItemCatalog, parseBankExport, searchItems } from './item-catalog.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -328,6 +329,149 @@ function compare(parent){
   calculate();
 }
 
+const attackStats = [['stab','Stab'],['slash','Slash'],['crush','Crush'],['magic','Magic'],['ranged','Ranged']];
+const damageStats = [['str','Melee strength'],['ranged_str','Ranged strength'],['magic_str','Magic damage'],['prayer','Prayer']];
+
+function drawItemStats(parent,item){
+  const table=element(parent,'table','');
+  table.className='item-stats';
+  const row=element(element(table,'thead',''),'tr','');
+  for(const name of ['Style','Attack','Defence'])element(row,'th',name).scope='col';
+  const body=element(table,'tbody','');
+  const format=(value,suffix='')=>Number.isFinite(value)?(value>0?'+':'')+value+suffix:'—';
+  for(const [key,name] of attackStats){
+    const line=element(body,'tr','');
+    element(line,'th',name).scope='row';
+    element(line,'td',format(item.offensive[key]));
+    element(line,'td',format(item.defensive[key]));
+  }
+  const bonuses=damageStats.map(([key,name])=>name+' '+format(item.bonuses[key],key==='magic_str'?'%':''));
+  if(item.speed>0)bonuses.push('Base attack speed '+item.speed+' ticks');
+  element(parent,'p',bonuses.join(' · '));
+}
+
+export function renderItemFinder(parent,state,{commit,status,entry},open=false){
+  const panel=element(parent,'details','');
+  panel.className='gear-entry';
+  panel.open=open||Boolean(entry.query);
+  element(panel,'summary','Find items and view stats');
+  const search=input(panel,'Search the item catalog','search');
+  search.type='search';
+  search.placeholder='e.g. dragon defender, nezzy helm';
+  search.value=entry.query??'';
+  const messages=element(panel,'p','');
+  messages.setAttribute('role','status');
+  const results=element(panel,'div','');
+  results.className='item-search-results';
+  link(panel,'Equipment stats from the OSRS Wiki DPS Calculator',equipmentSource);
+  const owned=new Set(equipmentOwned(state).map(gearKey));
+  let items,error=false;
+  function draw(){
+    results.replaceChildren();
+    if(!search.value.trim()){
+      messages.textContent='';
+      return;
+    }
+    if(!items){
+      messages.textContent=error?'Item stats are temporarily unavailable. Try again or use Quick add owned gear.':'Loading item stats…';
+      return;
+    }
+    const matches=searchItems(items,search.value,gearKey);
+    messages.textContent=matches.length?'':'No equipment matched. Use Quick add owned gear for items such as Keris jewels and supplies.';
+    for(const item of matches){
+      const detail=element(results,'details','');
+      const label=[item.name,item.version].filter(Boolean).join(' · ');
+      element(detail,'summary',label+' · '+item.slot+(item.isTwoHanded?' (two-handed)':''));
+      detail.open=entry.selected===item.id;
+      detail.ontoggle=()=>{if(detail.open)entry.selected=item.id;};
+      drawItemStats(detail,item);
+      const added=owned.has(gearKey(item.name));
+      const add=action(detail,added?'Owned':'Add to owned gear',()=>{
+        commit(()=>state.owned.push(item.name),'Equipment added: '+item.name);
+        status('Added '+item.name+' to owned gear.');
+      });
+      add.disabled=added;
+    }
+  }
+  async function refresh(){
+    draw();
+    if(items||!search.value.trim())return;
+    try{items=await loadItemCatalog();}catch{error=true;}
+    if(search.isConnected)draw();
+  }
+  search.oninput=()=>{
+    entry.query=search.value;
+    entry.selected=null;
+    error=false;
+    refresh();
+  };
+  refresh();
+}
+
+export function renderBankImport(parent,state,{commit,status}){
+  const panel=element(parent,'details','');
+  panel.className='gear-entry';
+  element(panel,'summary','Import RuneLite bank');
+  element(panel,'p','In RuneLite, install Bank Memory and open your bank. In Saved banks, right-click Current bank and choose “Copy item data to clipboard.” Paste the table or open a saved .tsv or .txt file.');
+  const label=element(panel,'label','Bank Memory export');
+  const paste=element(label,'textarea','');
+  paste.rows=4;
+  paste.maxLength=500000;
+  const file=input(panel,'Open bank export file','file');
+  file.type='file';
+  file.accept='.tsv,.txt,text/tab-separated-values,text/plain';
+  const summary=element(panel,'p','');
+  summary.setAttribute('role','status');
+  let items;
+  const save=action(panel,'Import bank snapshot',()=>{
+    if(!items?.length)return;
+    commit(()=>{state.bank={at:new Date().toISOString(),items};},'Bank snapshot imported: '+items.length+' item types');
+    status('Imported '+items.length+' bank item types for '+state.rsn+'.');
+  });
+  save.disabled=true;
+  function preview(){
+    items=undefined;
+    summary.textContent='';
+    if(paste.value.trim()){
+      try{
+        if(paste.value.length>paste.maxLength)throw new Error('Bank export file is too large.');
+        items=parseBankExport(paste.value);
+        summary.textContent='Ready to import '+items.length+' item types for '+state.rsn+' · '+
+          items.slice(0,4).map(item=>item.name+' × '+item.quantity.toLocaleString()).join(', ')+
+          (items.length>4?', …':'')+'. Import replaces the previous bank snapshot.';
+      }catch(error){summary.textContent=error.message;}
+    }
+    save.disabled=!items;
+  }
+  paste.oninput=preview;
+  file.onchange=async()=>{
+    const selected=file.files[0];
+    if(!selected)return;
+    try{
+      if(selected.size>paste.maxLength)throw new Error('Bank export file is too large.');
+      paste.value=await selected.text();
+      preview();
+    }catch(error){items=undefined;save.disabled=true;summary.textContent=error.message;}
+  };
+  if(!bankItems(state).length)return;
+  const saved=element(parent,'details','');
+  saved.className='gear-entry';
+  element(saved,'summary','Bank snapshot · '+bankItems(state).length+' item types');
+  element(saved,'p','Imported '+new Date(state.bank.at).toLocaleString()+'.');
+  const filter=input(saved,'Search bank quantities','search');
+  filter.type='search';
+  const list=element(saved,'ul','');
+  function showRows(){
+    list.replaceChildren();
+    const matches=bankItems(state).filter(item=>gearKey(item.name).includes(gearKey(filter.value)));
+    for(const item of matches.slice(0,30))element(list,'li',item.name+' × '+item.quantity.toLocaleString());
+    if(matches.length>30)element(list,'li','Search to narrow '+matches.length+' matching item types.');
+    if(!matches.length)element(list,'li','No matching bank items.');
+  }
+  filter.oninput=showRows;
+  showRows();
+}
+
 export function renderGearEntry(parent,state,{commit,status,catalog=[]},open=false){
   const panel=element(parent,'details','');
   panel.className='gear-entry';
@@ -342,13 +486,13 @@ export function renderGearEntry(parent,state,{commit,status,catalog=[]},open=fal
   const preview=element(panel,'p','');
   preview.setAttribute('aria-live','polite');
   const add=action(panel,'Add gear',()=>{
-    const {added,custom}=parseGearEntry(names.value,state.owned,catalog);
+    const {added,custom}=parseGearEntry(names.value,equipmentOwned(state),catalog);
     if(!added.length)return;
     commit(()=>state.owned.push(...added),'Equipment added: '+added.join(', '));
     status('Added '+added.length+' owned item'+(added.length===1?'':'s')+(custom.length?'. '+custom.length+' custom item'+(custom.length===1?' was':'s were')+' recorded. Loadout suggestions use supported gear.':'.'));
   });
   const update=()=>{
-    const {added,custom}=parseGearEntry(names.value,state.owned,catalog);
+    const {added,custom}=parseGearEntry(names.value,equipmentOwned(state),catalog);
     add.disabled=!added.length;
     preview.textContent=added.length?added.length+' new item'+(added.length===1?'':'s')+(custom.length?' · '+custom.length+' custom':'')+'.':
       names.value.trim()?'No new item names found.':'';
@@ -357,8 +501,9 @@ export function renderGearEntry(parent,state,{commit,status,catalog=[]},open=fal
   update();
 }
 
-export function renderEncounterPlanner(parent,state,planner,{commit,getState,status}){
+export function renderEncounterPlanner(parent,state,planner,{commit,getState,status,entry={}}){
   element(parent,'h2','Bosses & Raids');
+  renderItemFinder(parent,state,{commit,status,entry});
   renderGearEntry(parent,state,{commit,status});
   const catalog=bossDirectory(state.kc);
   const controls=element(parent,'div','');

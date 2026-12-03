@@ -32,7 +32,7 @@ const dist = join(root, 'dist');
 await mkdir(dist, { recursive: true });
 // Build in a new directory and publish it only after all checks pass.
 const candidate = await mkdtemp(join(dist, '.build-'));
-const assets = ['index.html', 'sw.js', 'environment.js', 'progress.js', 'encounters.js', 'loadouts.js', 'encounter-planner.js', 'progression-advice.js', 'raid-advice.js', 'manifest.json', 'icon.svg', 'gear-slots.css'];
+const assets = ['index.html', 'sw.js', 'environment.js', 'progress.js', 'encounters.js', 'loadouts.js', 'encounter-planner.js', 'progression-advice.js', 'raid-advice.js', 'manifest.json', 'icon.svg', 'gear-slots.css', 'item-catalog.js'];
 const keyPattern = /sb_(?:publishable|secret)_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/;
 for (const name of assets) {
   const source = join(root, name);

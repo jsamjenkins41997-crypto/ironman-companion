@@ -25,6 +25,10 @@ Open Bosses & Raids, search for an encounter, and select the rooms to include. C
 
 Use Quick add owned gear on either Equipment or Bosses & Raids to record a pasted list of item names. Existing names are deduplicated. Unknown items are kept as custom gear.
 
+Open Find items and view stats to search the OSRS Wiki DPS Calculator equipment catalog and add tradeable or untradeable equipment. The catalog is fetched from its public GitHub source when you search. It supplies displayed bonuses and attack speed. The planner still uses its own matchup rules and validated requirements to select gear. Quick add remains available when stats are offline or when the item is a non-equippable component.
+
+To import the bank, install Bank Memory from RuneLite's Plugin Hub and open the in-game bank on the intended account. In Saved banks, right-click Current bank and select Copy item data to clipboard. In Equipment, open Import RuneLite bank, paste the full table or select a saved TSV or TXT export, review the preview and choose Import bank snapshot. You can then search imported quantities under Bank snapshot. Each import replaces the last snapshot and preserves manually confirmed gear and tracked supply totals. Gear held outside the bank can be confirmed manually. Bank snapshots stay in the browser until the user opts to save them to their existing cloud profile. Review cloud inventory changes before applying a snapshot from another device. No RuneLite or Jagex credentials are needed.
+
 Current progression focus
 Validate and tune TheHardDong’s live recommendations before expanding to general account onboarding. The Dashboard equipment readiness panel checks crafted upgrade materials and levels. Track demon tears in Supplies to evaluate Confliction gauntlets.
 

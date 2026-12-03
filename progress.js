@@ -12,6 +12,10 @@ export function mergeCounters(...sources) {
 
 export function cloudInventoryChanges(local, cloud) {
   const changes = [];
+  const cloudBank = cloud.equipment?.bank;
+  if (Array.isArray(cloudBank?.items) && JSON.stringify(cloudBank) !== JSON.stringify(local.bank)) {
+    changes.push('Cloud bank snapshot · ' + cloudBank.items.length + ' item types');
+  }
   if (Array.isArray(cloud.equipment?.owned)) {
     const localItems = new Set(local.owned);
     const cloudItems = new Set(cloud.equipment.owned);
@@ -45,6 +49,7 @@ export function mergeCloudProgress(defaults, local, cloud, useCloudInventory) {
     xp: mergeCounters(local.xp, cloud.objectives?.xp),
     kc: mergeCounters(local.kc, cloud.boss_kc),
     owned: useCloudInventory && Array.isArray(cloud.equipment?.owned) ? [...cloud.equipment.owned] : local.owned,
+    bank: useCloudInventory && Array.isArray(cloud.equipment?.bank?.items) ? cloud.equipment.bank : local.bank,
     supplies: useCloudInventory ? { ...local.supplies, ...cloudSupplies } : local.supplies,
     hours: cloud.preferences?.afk_hours || local.hours,
     attention: cloud.preferences?.attention || local.attention,
