@@ -294,3 +294,29 @@ export function inventorySlots(items,quantities={}) {
   }
   return {slots:packed,total,extra:Math.max(0,total-28)};
 }
+
+
+export function parseGearEntry(text, owned, additionalNames=[]) {
+  const canonical=new Map([...gearCatalog,...additionalNames].map(name=>[gearKey(name),name]));
+  const known=new Set(owned.map(gearKey));
+  const aliases={
+    whip:'Abyssal whip', fang:"Osmumten's fang", bowfa:'Bow of faerdhinen', blowpipe:'Toxic blowpipe',
+    'keris sun':'Keris partisan of the sun', 'keris breach':'Keris partisan of breaching',
+    'keris amascut':'Keris partisan of Amascut', 'keris corruption':'Keris partisan of corruption'
+  };
+  const added=[];
+  const custom=[];
+  for(const raw of text.split(/[\r\n,;\t]+/)){
+    const typed=raw.trim().replace(/^[-*•]\s+/,'');
+    if(!typed)continue;
+    const inputKey=gearKey(typed);
+    const matched=Object.hasOwn(aliases,inputKey)?aliases[inputKey]:canonical.get(inputKey);
+    const item=matched??typed;
+    const key=gearKey(item);
+    if(!key||known.has(key)||item.length>100)continue;
+    known.add(key);
+    added.push(item);
+    if(!matched)custom.push(item);
+  }
+  return {added,custom};
+}

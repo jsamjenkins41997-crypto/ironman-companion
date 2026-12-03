@@ -1,5 +1,5 @@
 import { bossDirectory, extraStyles, guideUrl, styleNames } from './encounters.js';
-import { buildLoadout, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseTempleLog, percentageChange, templeUrl, tripInventory } from './loadouts.js';
+import { buildLoadout, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory } from './loadouts.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -278,8 +278,38 @@ function compare(parent){
   calculate();
 }
 
+export function renderGearEntry(parent,state,{commit,status,catalog=[]},open=false){
+  const panel=element(parent,'details','');
+  panel.className='gear-entry';
+  panel.open=open;
+  element(panel,'summary','Quick add owned gear');
+  element(panel,'p','Paste item names, one per line or separated by commas. Add items you currently have.');
+  const label=element(panel,'label','Item names');
+  const names=element(label,'textarea','');
+  names.rows=4;
+  names.placeholder='Abyssal whip, Keris partisan, Jewel of the Sun';
+  names.maxLength=20000;
+  const preview=element(panel,'p','');
+  preview.setAttribute('aria-live','polite');
+  const add=action(panel,'Add gear',()=>{
+    const {added,custom}=parseGearEntry(names.value,state.owned,catalog);
+    if(!added.length)return;
+    commit(()=>state.owned.push(...added),'Equipment added: '+added.join(', '));
+    status('Added '+added.length+' owned item'+(added.length===1?'':'s')+(custom.length?'. '+custom.length+' custom item'+(custom.length===1?' was':'s were')+' recorded. Loadout suggestions use supported gear.':'.'));
+  });
+  const update=()=>{
+    const {added,custom}=parseGearEntry(names.value,state.owned,catalog);
+    add.disabled=!added.length;
+    preview.textContent=added.length?added.length+' new item'+(added.length===1?'':'s')+(custom.length?' · '+custom.length+' custom':'')+'.':
+      names.value.trim()?'No new item names found.':'';
+  };
+  names.oninput=update;
+  update();
+}
+
 export function renderEncounterPlanner(parent,state,planner,{commit,getState,status}){
   element(parent,'h2','Bosses & Raids');
+  renderGearEntry(parent,state,{commit,status});
   const catalog=bossDirectory(state.kc);
   const controls=element(parent,'div','');
   controls.className='planner-controls';
