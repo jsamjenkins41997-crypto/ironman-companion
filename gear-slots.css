@@ -57,13 +57,24 @@
   background: transparent;
 }
 .slot-panel button[aria-pressed=true] {outline: 2px solid #f0c778; outline-offset: -2px}
-.slot-item-icon {
-  display: block;
-  width: 24px;
-  height: 24px;
-  image-rendering: pixelated;
+.slot-hover {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  width: min(280px,calc(100vw - 16px));
+  padding: .5rem .7rem;
+  border: 1px solid #876e4f;
+  border-radius: .45rem;
+  background: #211b17;
+  color: #fff2df;
+  box-shadow: 0 4px 18px #120d09b0;
+  text-align: left;
   pointer-events: none;
+  font-size: .8rem;
+  line-height: 1.35;
 }
+.slot-hover > * {display: block}
+.slot-hover > :not(:first-child) {margin-top: .25rem}
 .slot-item-name {
   max-width: 100%;
   display: -webkit-box;

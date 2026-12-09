@@ -63,6 +63,7 @@ export function runePlans(state,{styles,loadouts,encounter,budget=false},stock=t
   const capacity=pouch==='Divine rune pouch'?4:pouch?3:0;
   const available=(rune,count)=>(stock(rune+' rune')??Infinity)>=count;
   const choices=[];
+  const spells=[];
   const chargeWeapons=new Set();
   const unavailable=[];
   const add=(candidates,book,casts,free)=>{
@@ -81,6 +82,7 @@ export function runePlans(state,{styles,loadouts,encounter,budget=false},stock=t
     else if(candidates[0])unavailable.push(candidates[candidates.length-1].name+' requires '+candidates[candidates.length-1].level+' Magic.');
   };
   for(const style of styles){
+    const before=choices.length;
     const weapon=loadouts[style]?.[0]?.item?.name??'';
     if(weapon==='Toxic blowpipe'){
       const tiers=budget?['Rune','Amethyst','Adamant','Dragon','Mithril','Steel','Bronze']:['Dragon','Amethyst','Rune','Adamant','Mithril','Steel','Bronze'];
@@ -94,14 +96,17 @@ export function runePlans(state,{styles,loadouts,encounter,budget=false},stock=t
         (encounter.id==='doom_of_mokhaiotl'||/purging staff/i.test(weapon))){
       const spells=encounter.id==='doom_of_mokhaiotl'||budget?demonbane.slice(1):demonbane;
       add(spells,'Arceuus',encounter.id==='doom_of_mokhaiotl'?20:50);
+      if(choices.length>before)spellForStyle(style);
       continue;
     }
     if(style==='freeze'){
       add(ice,'Ancient Magicks',20,weapon==='Kodai wand'?'Water':undefined);
+      if(choices.length>before)spellForStyle(style);
       continue;
     }
     if(style==='magic'&&/iban/i.test(weapon)){
       add([{level:50,name:'Iban Blast',runes:{Fire:5,Death:1}}],'Standard',50);
+      if(choices.length>before)spellForStyle(style);
       chargeWeapons.add(weapon);
       continue;
     }
@@ -114,7 +119,9 @@ export function runePlans(state,{styles,loadouts,encounter,budget=false},stock=t
     }));
     if(budget)recipes.push(...recipes.splice(0,1));
     add(recipes,'Standard',50,free);
+    if(choices.length>before)spellForStyle(style);
   }
+  function spellForStyle(style){spells.push({style,name:choices.at(-1).name});}
   if(encounter.id==='vorkath')
     add([{level:39,name:'Crumble Undead',runes:{Air:2,Earth:2,Chaos:1}}],'Standard',10);
   if(encounter.id==='doom_of_mokhaiotl'&&level>=80&&choices.some(recipe=>recipe.book==='Arceuus')&&
@@ -144,7 +151,7 @@ export function runePlans(state,{styles,loadouts,encounter,budget=false},stock=t
   if(missing.size)notes.push('Missing from bank snapshot: '+[...missing].join(', ')+'.');
   if(limited.size)notes.push('Bank stock is below the planned casts for '+[...limited].join(', ')+'.');
   for(const weapon of chargeWeapons)notes.push('Check charges · '+weapon+'.');
-  return {pouch,inside,outside,notes:[...notes,...unavailable]};
+  return {pouch,inside,outside,spells,notes:[...notes,...unavailable]};
 }
 
 export function raidSupplyPlan(encounter, roomNames=[]){

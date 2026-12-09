@@ -1,7 +1,7 @@
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'ironman-companion:' + encodeURIComponent(scope.href) + ':';
-const cache = cachePrefix + 'v22';
-const shell = ['./', './index.html', './environment.js', './progress.js', './encounters.js', './loadouts.js', './encounter-planner.js', './progression-advice.js', './raid-advice.js', './deployment.js', './manifest.json', './icon.svg', './gear-slots.css', './item-catalog.js', './item-pixels.js', './target-matchups.js', './trip-stock.js']
+const cache = cachePrefix + 'v23';
+const shell = ['./', './index.html', './environment.js', './progress.js', './encounters.js', './loadouts.js', './encounter-planner.js', './progression-advice.js', './raid-advice.js', './deployment.js', './manifest.json', './icon.svg', './gear-slots.css', './item-catalog.js', './combat-preview.js', './target-matchups.js', './trip-stock.js']
   .map(path => new URL(path, scope).href);
 
 self.addEventListener('install', event => {

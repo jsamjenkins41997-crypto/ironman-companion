@@ -73,3 +73,27 @@ export function preferredTargetStyle(targets,preferred,available){
   }
   return preferred;
 }
+
+export function encounterPhaseStyle(encounter,target,preferred,available){
+  const phase=target?.version?.toLowerCase()??'';
+  let alternate, reason;
+  if(encounter==='zulrah'){
+    if(/tanzanite|blue/.test(phase)){
+      alternate='ranged';
+      reason='Use the ranged switch during the tanzanite form.';
+    }else if(/serpentine|magma|green|red/.test(phase)){
+      alternate='magic';
+      reason='Use magic against the serpentine or magma form.';
+    }
+  }
+  if(encounter==='kalphite_queen'){
+    if(phase==='airborne'){
+      alternate='ranged';
+      reason='Use your ranged switch on the airborne form, or use a supported flinch method.';
+    }else if(phase==='grounded'){
+      alternate='crush';
+      reason='Use melee on the grounded form. Compare a Keris partisan or another strong crush option.';
+    }
+  }
+  return {style:available.has(alternate)?alternate:preferred,reason};
+}
