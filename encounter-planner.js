@@ -2,8 +2,8 @@ import { bossDirectory, extraStyles, guideUrl, learningDifficulty, styleNames } 
 import { buildLoadout, gearKey, gearProgression, inventoryPlan, inventorySlots, kerisPlan, loggedGear, matchupEffects, parseGearEntry, parseTempleLog, percentageChange, templeUrl, tripInventory, weaponAmmo, weaponSuggestions } from './loadouts.js';
 import { bankItems, equipmentOwned, equipmentSource, itemWikiUrl, loadItemCatalog, parseBankExport, searchItems } from './item-catalog.js';
 import { equipmentIndex, setupMaxHit } from './combat-preview.js';
-import { defenceTypes, encounterPhaseStyle, encounterTargets, loadTargetCatalog, preferredTargetStyle, targetSource } from './target-matchups.js';
-import { raidSupplyPlan, runePlans } from './trip-stock.js';
+import { defenceTypes, encounterPhaseStyle, encounterTargets, loadTargetCatalog, preferredTargetStyle, raidPhaseAdvice, targetSource } from './target-matchups.js';
+import { raidSupplyPlan, runePlans, stockedBlowpipeDart, tripStock } from './trip-stock.js';
 
 import { coxScout, invocations, raidLevel, raidTier, recommendToa, setInvocation, toaPresets } from './raid-advice.js';
 
@@ -755,6 +755,23 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
       }
       const sourceGroups=entry.rooms?selected.map(room=>({name:room.name,targets:encounterTargets(planner.targetCatalog,entry,room.name),styles:room.styles})):
         [{name:entry.name,targets:focusedTarget?[focusedTarget]:knownTargets,styles}];
+      const roomProfile=selected.length===1?sourceGroups[0]:null;
+      const roomTargetKeys=planner.roomTargetKeys??={};
+      const roomKey=entry.id+'|'+roomProfile?.name;
+      const roomTarget=roomProfile?.targets.find(row=>targetKey(row)===roomTargetKeys[roomKey]);
+      const roomPhase=roomTarget?raidPhaseAdvice(roomProfile.name,roomTarget):{};
+      if(roomProfile?.targets.length>1){
+        const chooser=input(output,'Room phase / target','select');
+        chooser.dataset.roomPhase='true';
+        option(chooser,'','Whole room');
+        for(const row of roomProfile.targets)option(chooser,targetKey(row),[row.name,row.version].filter(Boolean).join(' · '));
+        chooser.value=roomTarget?targetKey(roomTarget):'';
+        chooser.onchange=()=>{
+          roomTargetKeys[roomKey]=chooser.value;
+          drawLoadouts();
+          output.querySelector('[data-room-phase]')?.focus();
+        };
+      }
       const attributesFor=style=>{
         const relevant=sourceGroups.filter(group=>group.styles.includes(style));
         if(!relevant.length||relevant.some(group=>!group.targets.length))return [];
@@ -793,8 +810,10 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         const allLoadouts=Object.fromEntries(styles.map(style=>[style,buildLoadout(state,entry.id,style,planner.preview,kerisItem,budget,attributesFor(style))]));
         const mainStyle=styles.find(style=>style!=='pickaxe')??styles[0];
         const planKey=entry.id+'|'+selectedRooms.join('|')+'|'+styles.join('|')+'|'+tier.value;
+        const styleKey=planKey+'|'+(roomTarget?targetKey(roomTarget):'');
         const activeStyles=planner.gearStyle??={};
-        const activeStyle=styles.includes(activeStyles[planKey])?activeStyles[planKey]:mainStyle;
+        const activeStyle=styles.includes(activeStyles[styleKey])?activeStyles[styleKey]:
+          styles.includes(roomPhase.style)?roomPhase.style:mainStyle;
         element(output,'h3','Gear to bring');
         if(budget)element(output,'p','Prefers cheaper tracked gear and ammunition. Your stronger item stays selected when there is no suitable budget replacement.');
         if(doom){
@@ -815,7 +834,7 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
           for(const style of styles)option(stylePicker,style,styleNames[style]);
           stylePicker.value=activeStyle;
           stylePicker.onchange=()=>{
-            activeStyles[planKey]=stylePicker.value;
+            activeStyles[styleKey]=stylePicker.value;
             drawLoadouts();
             output.querySelector('[data-gear-style]')?.focus();
           };
@@ -831,7 +850,7 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         if(suggestions.budget)element(output,'p','Lower-level option: '+suggestions.budget.name+' ('+suggestions.budget.level+' '+suggestions.budget.skill+').');
         const upgrades=gearProgression(entry.id,activeStyle,allLoadouts[activeStyle],attributesFor(activeStyle));
         equipmentPanel(output,activeStyle,allLoadouts[activeStyle],upgrades);
-        const phaseHelp=encounterPhaseStyle(entry.id,focusedTarget,activeStyle,available).reason;
+        const phaseHelp=roomPhase.reason??encounterPhaseStyle(entry.id,focusedTarget,activeStyle,available).reason;
         if(phaseHelp)element(output,'p',phaseHelp);
         const runes=runePlans(state,{styles,loadouts:allLoadouts,encounter:entry,budget});
         const max=element(output,'p','Loading estimated setup max hit…');
@@ -839,9 +858,10 @@ export function renderEncounterPlanner(parent,state,planner,{commit,getState,sta
         if(activeStyle==='pickaxe')max.hidden=true;
         else getEquipmentIndex().then(lookup=>{
           if(!max.isConnected)return;
-          const targets=sourceGroups.filter(group=>group.styles.includes(activeStyle)).flatMap(group=>group.targets);
+          const targets=roomTarget?[roomTarget]:sourceGroups.filter(group=>group.styles.includes(activeStyle)).flatMap(group=>group.targets);
           const result=setupMaxHit({levels:state.levels??{},style:activeStyle,loadout:allLoadouts[activeStyle],lookup,
-            spells:runes.spells,targets,encounter:entry.id});
+            spells:runes.spells,targets,encounter:entry.id,
+            plannedDart:chosenWeapon?.name==='Toxic blowpipe'?stockedBlowpipeDart(tripStock(state),budget):undefined});
           max.textContent=result.hit===undefined?'Max hit estimate unavailable. '+result.reason:
             'Estimated max hit '+result.hit+' · '+result.assumption+'. '+maxNote;
         }).catch(()=>{max.textContent='Max hit estimate unavailable. Equipment stats could not load.';});

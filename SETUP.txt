@@ -37,6 +37,8 @@ For Doom, Scorching bow covers the main ranged role unless a Twisted bow is owne
 
 Packing uses the latest imported bank quantities and available potion doses when a snapshot exists. Without a snapshot it uses the manual supply counters. Spell plans use a tracked Rune pouch or Divine rune pouch, show their contents and pack extra rune types as loose stacks. Verify charges separately on powered weapons. Chambers has entry and Great Olm packing stages, with raid-made or raid-dropped potions in the Olm preview. ToA has a post-resupply stage for the Helpful Spirit's Supplies bag. Theatre and the Fractured Archive show their supply sources.
 
+The bank-only regression fixture exercises Best owned and Budget owned for every external-gear boss and each supported raid room. A public target-data audit on 2026-12-09 matched 112 of 114 combat rows to 260 published target records, counting each raid mode independently. Jewelled Crabs have only room mechanics in the planner. The audit checks available slots, bank ownership and inventory capacity. It does not validate optimal gear for every phase. Real-account validation should check owned variants, active style, selected phase, supplies and charged ammo on staging. Hover on desktop or tap a slot to inspect its bonuses and use the Wiki link for the item's original graphic.
+
 Current progression focus
 Validate and tune TheHardDong’s live recommendations before expanding to general account onboarding. The Dashboard equipment readiness panel checks crafted upgrade materials and levels. Track demon tears in Supplies to evaluate Confliction gauntlets.
 

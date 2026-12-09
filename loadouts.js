@@ -21,7 +21,7 @@ const weapons = {
   ranged:[['Corrupted Bowfa',80],['Bow of faerdhinen',80],['Toxic blowpipe',75],['Scorching bow',77],['Rune crossbow',61],['Magic shortbow (i)',50],['Magic shortbow',50],['Yew shortbow',40],['Maple shortbow',30],['Oak shortbow',5],['Shortbow',1]],
   light:[['Toxic blowpipe',75],['Dragon dart',60],['Amethyst dart',50],['Rune dart',40],['Adamant dart',30],['Mithril dart',20],['Steel dart',5],['Bronze dart',1]],
   heavy:[['Dragon hunter crossbow',70],['Zaryte crossbow',80],['Armadyl crossbow',70],['Dragon crossbow',64],['Rune crossbow',61],['Adamant crossbow',46],['Steel crossbow',31]],
-  magic:[["Tumeken's shadow",85],['Sanguinesti staff',82],['Eye of Ayak',75],['Trident of the swamp',78],['Trident of the seas',75],["Warped sceptre",62],['Iban’s staff (u)',50],['Mystic fire staff',40],['Staff of fire',1],['Staff of air',1]],
+  magic:[["Tumeken's shadow",85],['Sanguinesti staff',82],['Eye of Ayak',83],['Trident of the swamp',78],['Trident of the seas',75],["Warped sceptre",62],['Iban’s staff (u)',50],['Mystic fire staff',40],['Staff of fire',1],['Staff of air',1]],
   air:[['Harmonised nightmare staff',82],['Mystic air staff',40],['Air battlestaff',30],['Staff of air',1]],
   water:[['Harmonised nightmare staff',82],['Mystic water staff',40],['Water battlestaff',30],['Staff of water',1]],
   fire:[['Harmonised nightmare staff',82],['Mystic fire staff',40],['Fire battlestaff',30],['Staff of fire',1]],
@@ -43,7 +43,7 @@ const gods = ['Ancient','Armadyl','Bandos','Guthix','Saradomin','Zamorak'];
 const blessings = ["Rada's blessing 4","Rada's blessing 3","Rada's blessing 2",'Holy blessing','Unholy blessing',
   'Honourable blessing','War blessing','Ancient blessing','Peaceful blessing',"Rada's blessing 1"];
 const utilityRings = ['Lightbearer','Ring of suffering (i)','Ring of the gods (i)','Ring of suffering','Ring of the gods',"Explorer's ring 4","Explorer's ring 3","Explorer's ring 2","Explorer's ring 1"];
-const blessedPieces = slot=>gods.map(god=>god+" d’hide "+slot);
+const blessedPieces = slot=>gods.map(god=>god+(['coif','chaps'].includes(slot)?' ':" d’hide ")+slot);
 const rankedArmour = {
   melee:{
     Head:['Torva full helm','Oathplate helm','Neitiznot faceguard','Helm of neitiznot','Blood Moon helm',...armour.melee.Head.slice(4)],
@@ -109,6 +109,7 @@ const normalise = name => String(name).toLowerCase().replace(/[’‘']/g,'').re
 const spellingAliases = {
   'corrupted bow of faerdhinen':'corrupted bowfa','avernic defender l':'avernic defender',
   'bow of faerdhinen c':'corrupted bowfa','bowfa c':'corrupted bowfa','bow of faerdhinen charged':'bow of faerdhinen',
+  'oathplate chestplate':'oathplate chest','oathplate legplates':'oathplate legs',
   'nezzy':'helm of neitiznot','nezzy helm':'helm of neitiznot','neitiznot helm':'helm of neitiznot',
   'nietznot':'helm of neitiznot','nietznot helm':'helm of neitiznot','helm of nietznot':'helm of neitiznot',
   'neiznot helm':'helm of neitiznot','nietznot faceguard':'neitiznot faceguard',
@@ -117,6 +118,7 @@ const spellingAliases = {
 };
 export function gearKey(name){
   const key=normalise(name).replace(/^((?:blood|blue|eclipse) moon (?:helm|chestplate|tassets)) used$/,'$1')
+    .replace(/^((?:ancient|armadyl|bandos|guthix|saradomin|zamorak)) dhide (coif|chaps)$/,'$1 $2')
     .replace(/^((?:ahrims (?:hood|robetop|robeskirt)))(?: (?:100|75|50|25))$/,'$1')
     .replace(/^(bronze|iron|steel|mithril|adamant|rune|amethyst|dragon|seeking dragon) arrows$/,'$1 arrow');
   return Object.hasOwn(spellingAliases,key)?spellingAliases[key]:key;
@@ -239,7 +241,7 @@ function canEquipArmour(name,levels){
   if(defenderLevel&&!min('Defence',defenderLevel))return false;
   if(crystal.includes(name)&&!min('Agility',50))return false;
   if(name.startsWith('Masori')&&(!min('Ranged',80)||!min('Defence',name.endsWith('(f)')?80:30)))return false;
-  const dragonhide=/^(Ancient|Armadyl|Bandos|Guthix|Saradomin|Zamorak|Black|Red|Blue|Green) d’hide (.+)$/.exec(name);
+  const dragonhide=/^(Ancient|Armadyl|Bandos|Guthix|Saradomin|Zamorak|Black|Red|Blue|Green) (?:d’hide )?(coif|chaps|body|boots|vambraces)$/.exec(name);
   if(dragonhide){
     const [,type,piece]=dragonhide;
     if(!min('Ranged',{Green:40,Blue:50,Red:60}[type]??70))return false;

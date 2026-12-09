@@ -7,11 +7,16 @@ const targetNames={
   barrows_chests:['Ahrim the Blighted','Dharok the Wretched','Guthan the Infested',
     'Karil the Tainted','Torag the Corrupted','Verac the Defiled'],
   lunar_chests:['Blood Moon','Blue Moon','Eclipse Moon'],mimic:['The Mimic','Mimic'],
-  nightmare:['The Nightmare'],phosanis_nightmare:["Phosani's Nightmare"]
+  nightmare:['The Nightmare'],phosanis_nightmare:["Phosani's Nightmare"],
+  grotesque_guardians:['Dusk','Dawn'],
+  the_royal_titans:['Branda the Fire Queen','Eldric the Ice King']
 };
 const roomNames={
-  'Great Olm':['Great Olm','Great Olm (Left claw)','Great Olm (Right claw)'],
-  'Guardians':['Guardian'], 'Tightrope':['Deathly ranger','Deathly mage'],
+  'Great Olm':['Great Olm'],
+  'Guardians':['Guardian (Chambers of Xeric)'], 'Tightrope':['Deathly ranger','Deathly mage'],
+  'Skeletal Mystics':['Skeletal Mystic'],'Lizardman Shamans':['Lizardman shaman (Chambers of Xeric)'],
+  'Muttadiles':['Muttadile'],'Maiden of Sugadinti':['The Maiden of Sugadinti'],
+  'Bork and the Smorks':['Bork','The Smorks'],'Dagon’hai Trio':["Dagon'hai Elder","Dagon'hai Monk"],
   'Vanguards':['Vanguard'], 'Nylocas':['Nylocas Vasilias'],
   'Wardens':['Elidinis’ Warden','Tumeken’s Warden'], 'Kephri':['Kephri'],
   'Ba-Ba':['Ba-Ba'], 'Corrupted Scavenger':[], 'Jewelled Crabs':[]
@@ -95,5 +100,23 @@ export function encounterPhaseStyle(encounter,target,preferred,available){
       reason='Use melee on the grounded form. Compare a Keris partisan or another strong crush option.';
     }
   }
+  if(encounter==='grotesque_guardians'&&target){
+    alternate=target.name==='Dawn'?'ranged':'slash';
+    reason=target.name==='Dawn'?'Use a ranged switch for Dawn.':'Attack Dusk with your melee weapon.';
+  }
   return {style:available.has(alternate)?alternate:preferred,reason};
+}
+
+export function raidPhaseAdvice(room,target){
+  const phase=target.version?.toLowerCase()??'';
+  if(room==='Great Olm'){
+    if(phase.includes('left claw'))return {style:'slash',reason:'Use melee on the left claw. Dragon hunter lance is a strong four-tick option if you have it.'};
+    if(phase.includes('right claw'))return {style:'magic',reason:'Use magic on the right claw. Confirm your spell or staff charges before entering.'};
+    if(phase.includes('head'))return {style:'ranged',reason:'Use ranged on the head in the final phase.'};
+  }
+  if(room==='Wardens'&&phase==='core-ejected')
+    return {style:'stab',reason:'Attack the exposed core with melee. Plan special attack energy for the core.'};
+  if(room==='Verzik Vitur'&&/phase (?:1|one)|^p1\b/.test(phase))
+    return {reason:'Use the room-provided Dawnbringer for Verzik’s first phase, according to your team rotation.'};
+  return {};
 }

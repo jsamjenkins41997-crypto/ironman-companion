@@ -31,6 +31,11 @@ export function tripStock(state){
 export const food=['Anglerfish','Dark crab','Manta ray','Sea turtle','Shark','Cooked karambwan','Monkfish','Swordfish','Lobster','Salmon','Trout'];
 export const prayer=['Super restore','Prayer potion','Sanfew serum'];
 export const doseOrder=bases=>[4,3,2,1].flatMap(dose=>bases.map(base=>base+'('+dose+')'));
+export function stockedBlowpipeDart(stock,budget){
+  const tiers=budget?['Rune','Amethyst','Adamant','Dragon','Mithril','Steel','Bronze']:
+    ['Dragon','Amethyst','Rune','Adamant','Mithril','Steel','Bronze'];
+  return tiers.map(tier=>tier+' dart').find(name=>stock(name)>0);
+}
 const normalSpells = {
   air:[[81,'Wind Surge',7,0,'Wrath'],[62,'Wind Wave',5,0,'Blood'],[41,'Wind Blast',3,0,'Death'],[17,'Wind Bolt',2,0,'Chaos'],[1,'Wind Strike',1,0,'Mind']],
   water:[[85,'Water Surge',7,10,'Wrath'],[65,'Water Wave',5,7,'Blood'],[47,'Water Blast',3,3,'Death'],[23,'Water Bolt',2,2,'Chaos'],[5,'Water Strike',1,1,'Mind']],
@@ -85,8 +90,7 @@ export function runePlans(state,{styles,loadouts,encounter,budget=false},stock=t
     const before=choices.length;
     const weapon=loadouts[style]?.[0]?.item?.name??'';
     if(weapon==='Toxic blowpipe'){
-      const tiers=budget?['Rune','Amethyst','Adamant','Dragon','Mithril','Steel','Bronze']:['Dragon','Amethyst','Rune','Adamant','Mithril','Steel','Bronze'];
-      const darts=tiers.map(tier=>tier+' dart').find(name=>stock(name)>0);
+      const darts=stockedBlowpipeDart(stock,budget);
       const scales=stock("Zulrah's scale");
       chargeWeapons.add('Toxic blowpipe · '+(darts?stock(darts).toLocaleString()+' '+darts+'s in bank':'check loaded darts')+
         (scales>0?' · '+scales.toLocaleString()+' Zulrah’s scales in bank':' · check loaded scales'));
