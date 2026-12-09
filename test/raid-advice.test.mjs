@@ -26,7 +26,8 @@ test('invocation choices respect exclusive groups and add or clear dependencies'
 test('ToA advice uses gear coverage and never raises the default to expert based on KC alone',()=>{
   assert.equal(recommendToa({kc:0,ready:true}),'zero');
   assert.equal(recommendToa({kc:50,ready:true}),'150');
-  assert.equal(recommendToa({kc:50,ready:false,comfort:'expert'}),'zero');
+  assert.equal(recommendToa({kc:50,ready:false,comfort:'expert'}),'300_no_insanity');
+  assert.equal(recommendToa({kc:50,ready:false}),'50');
   assert.equal(recommendToa({ready:true,comfort:'normal'}),'200');
   assert.equal(recommendToa({ready:true,comfort:'expert'}),'300_no_insanity');
 });

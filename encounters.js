@@ -1,5 +1,5 @@
 // Style suggestions are practical starting points. Each entry links to its encounter guide.
-export const styleNames={stab:'Stab melee',slash:'Slash melee',crush:'Crush melee',ranged:'Ranged',heavy:'Crossbow ranged',magic:'Magic',fire:'Fire spells',earth:'Earth spells',freeze:'Ancient Magicks freezes',pickaxe:'Pickaxe'};
+export const styleNames={stab:'Stab melee',slash:'Slash melee',crush:'Crush melee',ranged:'Ranged',heavy:'Crossbow ranged',light:'Light ranged',magic:'Magic',air:'Air spells',water:'Water spells',fire:'Fire spells',earth:'Earth spells',freeze:'Ancient Magicks freezes',pickaxe:'Pickaxe'};
 const rooms = entries=>entries.map(([name,styles,tip])=>({name,styles:styles.split(' ').filter(Boolean),tip}));
 const chambers=rooms([
  ['Great Olm','slash magic ranged','Bring melee and magic for the hands and ranged for the head. Confirm your team role.'],
@@ -44,7 +44,8 @@ const byStyle={
  crush:'amoxliatl araxxor calvarion cerberus kalphite_queen mad_angel maggot_king nightmare phosanis_nightmare sarachnis spindel the_hueycoatl venenatis vetion',
  ranged:'alchemical_hydra callisto chaos_elemental chaos_fanatic commander_zilyana dagannoth_prime doom_of_mokhaiotl general_graardor kreearra kril_tsutsaroth phantom_muspah sol_heredit the_leviathan tzkal_zuk tztok_jad',
  heavy:'king_black_dragon nex vorkath',
- magic:'artio barrows_chests crazy_archaeologist dagannoth_rex deranged_archaeologist kraken scorpia the_whisperer zulrah',
+ magic:'artio crazy_archaeologist dagannoth_rex deranged_archaeologist kraken scorpia the_whisperer zulrah',
+ air:'barrows_chests',
  inside:'tempoross the_gauntlet the_corrupted_gauntlet wintertodt zalcano',
  any:'brutus bryophyta mimic obor scurrius'
 };
@@ -54,7 +55,7 @@ const tips={
  abyssal_sire:'Bring a shadow spell for the respiratory systems.',alchemical_hydra:'Lead Hydra through the vents and bring Slayer protection.',
  amoxliatl:'Fast multi-hit crush is useful against its low flat armour.',bryophyta:'Bring an axe or secateurs for growthlings.',
  corporeal_beast:'Use a Corporeal Beast-appropriate spear. Most weapons deal reduced damage.',
- barrows_chests:'Bring a switch for Ahrim and restore prayer between fights.',
+ barrows_chests:'Use Wind spells for the brothers’ air weakness. Bring a ranged switch for Ahrim and restore prayer between fights.',
  artio:'Bring a freeze option and limit Wilderness risk.',scorpia:'Bring a freeze option and limit Wilderness risk.',
  duke_sucellus:'Make the poison needed to start the encounter.',grotesque_guardians:'Bring a ranged switch for Dawn.',
  hespori:'Bring a fast switch for the flowers.',kalphite_queen:'Bring a ranged or magic switch for the second form.',
@@ -82,8 +83,41 @@ export function bossDirectory(kc={}){
  return list.sort((a,b)=>a.name.localeCompare(b.name));
 }
 export function guideUrl(entry){
- const pages={scurrius:'Scurrius/Strategies',tzkal_zuk:'Inferno/Strategies',tztok_jad:'TzHaar_Fight_Cave/Strategies',sol_heredit:'Fortis_Colosseum/Strategies'};
+ const pages={scurrius:'Scurrius/Strategies',tzkal_zuk:'Inferno/Strategies',tztok_jad:'TzHaar_Fight_Cave/Strategies',sol_heredit:'Fortis_Colosseum/Strategies',doom_of_mokhaiotl:'Doom_of_Mokhaiotl/Strategies'};
  const page=entry.source??pages[entry.id];
  return page?'https://oldschool.runescape.wiki/w/'+page:'https://oldschool.runescape.wiki/w/Special:Search?search='+encodeURIComponent(entry.name+' strategy');
 }
 export const objectiveBoss={Colosseum:'sol_heredit',Doom:'doom_of_mokhaiotl',ToA:'tombs_of_amascut',CoX:'chambers_of_xeric',Inferno:'tzkal_zuk','Smoke devils':'thermonuclear_smoke_devil',Araxxor:'araxxor',Yama:'yama',Graardor:'general_graardor',Zulrah:'zulrah',Hydra:'alchemical_hydra','K’ril':'kril_tsutsaroth',ToB:'theatre_of_blood',Cerberus:'cerberus',Muspah:'phantom_muspah',Zilyana:'commander_zilyana',Vardorvis:'vardorvis'};
+
+const approachable = new Set(['scurrius','brutus','obor','bryophyta','giant_mole','barrows_chests','hespori','tempoross','wintertodt']);
+const demanding = new Set([
+  'alchemical_hydra','araxxor','callisto','corporeal_beast','doom_of_mokhaiotl','nex',
+  'nightmare','phosanis_nightmare','phantom_muspah','sol_heredit','the_corrupted_gauntlet',
+  'the_leviathan','the_whisperer','tzkal_zuk','vardorvis','venenatis','yama','zulrah'
+]);
+const reasons = {
+  scurrius:'A good place to learn prayer switches and dodging. Rune armour and a rune scimitar are viable before you earn a rat bone weapon.',
+  barrows_chests:'The crypt fights are short. Plan for prayer drain and bring a switch for Ahrim.',
+  obor:'The fight is short, but knockback can punish poor positioning.',
+  the_gauntlet:'You make the equipment inside. Practise the prep route and prayer changes.',
+  the_corrupted_gauntlet:'Tighter prep and harder Hunllef attacks make mistakes more costly.',
+  corporeal_beast:'Damage reduction and heavy hits reward suitable weapons, supplies, and a team plan.',
+  tzkal_zuk:'The long wave run and shield management make mistakes costly.',
+  sol_heredit:'Learn wave stacks, terrain, and Sol’s movement before trying fast clears.',
+  doom_of_mokhaiotl:'Start on early delves to learn movement. Later delves add switch and supply pressure.'
+};
+
+export function learningDifficulty(entry, level) {
+  if(entry.id.startsWith('tombs_of_amascut')){
+    if(level>=300)return {label:'Difficult',note:'Expert mechanics and higher enemy stats punish mistakes. A lower invocation is a useful practice run.'};
+    if(level>=150)return {label:'Moderate',note:'Normal mode adds pressure. Practise the mechanics in Entry if your gear or supplies make learning slow.'};
+    return {label:'Approachable',note:'Entry is a good learning mode with basic switches, food, and an untimed run.'};
+  }
+  if(entry.id==='chambers_of_xeric_challenge_mode')return {label:'Difficult',note:'The fixed route tests every room and adds pressure at Olm.'};
+  if(entry.id==='chambers_of_xeric')return {label:'Difficult solo',note:'A learner team can make a normal scout more manageable. You can bring basic switches and prepare supplies inside.'};
+  if(entry.id.startsWith('theatre_of_blood'))return {label:'Difficult',note:'Start in Entry Mode to practise roles, equipment switches, and the fixed room order.'};
+  if(entry.id==='the_fractured_archive')return {label:'Difficult',note:'Practice with a team. Assign styles and branch encounters before starting.'};
+  if(approachable.has(entry.id))return {label:'Approachable',note:reasons[entry.id]??'Expect a shorter learning curve. Bring affordable supplies and learn the main mechanic.'};
+  if(demanding.has(entry.id))return {label:'Difficult',note:reasons[entry.id]??'Expect several mechanics and longer fights with budget gear. Learn one phase at a time.'};
+  return {label:'Moderate',note:reasons[entry.id]??'Allow time to learn attacks, prayer switches, and positioning. A basic matchup weapon can still be useful.'};
+}
